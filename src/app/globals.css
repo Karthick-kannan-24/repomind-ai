@@ -1,0 +1,211 @@
+
+@import "tailwindcss";
+
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --background: #0b0910;
+  --foreground: #f4f1f8;
+
+  --card: #15121b;
+  --card-foreground: #f4f1f8;
+
+  --popover: #15121b;
+  --popover-foreground: #f4f1f8;
+
+  --primary: #7955d9;
+  --primary-foreground: #ffffff;
+
+  --secondary: #211b2c;
+  --secondary-foreground: #e5ddf6;
+
+  --muted: #1c1823;
+  --muted-foreground: #9c95a9;
+
+  --accent: #292135;
+  --accent-foreground: #e9e1f7;
+
+  --destructive: #e35d6a;
+
+  --border: #2b2535;
+  --input: #2b2535;
+  --ring: #9576e8;
+
+  --radius: 0.8rem;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: var(--font-geist-sans), sans-serif;
+  background: var(--background);
+  color: var(--foreground);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: #7955d9;
+  color: #fff;
+}
+
+button,
+a,
+input {
+  -webkit-tap-highlight-color: transparent;
+}
+
+a {
+  text-decoration: none;
+}
+
+.rm-container {
+  width: min(100% - 48px, 1240px);
+  margin-inline: auto;
+}
+
+.rm-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(255,255,255,0.025) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255,255,255,0.025) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+
+.rm-glass {
+  background: rgba(20, 17, 27, 0.76);
+  border: 1px solid rgba(255,255,255,0.08);
+  backdrop-filter: blur(18px);
+}
+
+.rm-text-gradient {
+  background: linear-gradient(115deg, #e5d9ff 0%, #b5a0f6 45%, #8c70e5 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.rm-glow {
+  box-shadow: 0 0 80px rgba(121, 85, 217, 0.12);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Premium card hover */
+.rm-card-hover {
+  transition:
+    border-color 250ms ease,
+    background-color 250ms ease,
+    transform 250ms ease,
+    box-shadow 250ms ease;
+}
+
+.rm-card-hover:hover {
+  border-color: rgba(149, 118, 232, 0.3);
+  background-color: rgba(24, 19, 32, 0.95);
+  transform: translateY(-2px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
+}
+
+/* Soft purple ambient highlight */
+.rm-card-highlight {
+  background-image: linear-gradient(
+    145deg,
+    rgba(121, 85, 217, 0.045),
+    transparent 45%
+  );
+}
+
+/* Smooth button interaction */
+.rm-interactive {
+  transition: all 200ms ease;
+}
+
+.rm-interactive:hover {
+  filter: brightness(1.12);
+}
+
+.rm-interactive:active {
+  transform: scale(0.98);
+}
+
+/* Keyboard accessibility */
+.rm-focus-ring:focus-visible {
+  outline: 2px solid #9576e8;
+  outline-offset: 3px;
+}
+
+/* Subtle separator */
+.rm-divider {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(185, 162, 255, 0.12),
+    transparent
+  );
+  height: 1px;
+}
+
+/* Respect reduced motion settings */
+@media (prefers-reduced-motion: reduce) {
+  .rm-card-hover,
+  .rm-interactive {
+    transition: none;
+  }
+
+  .rm-card-hover:hover {
+    transform: none;
+  }
+
+  .rm-interactive:active {
+    transform: none;
+  }
+}
