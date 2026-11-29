@@ -31,10 +31,13 @@ async function fetchFile(
 
   try {
     const { data } = await octokit.rest.repos.getContent({
-      owner,
-      repo,
-      path: file.path,
-      ref: commitSha,
+        owner,
+        repo,
+        path: file.path,
+        ref: commitSha,
+        request: {
+            signal: AbortSignal.timeout(15_000),
+        },
     });
 
     if (Array.isArray(data) || data.type !== "file") {

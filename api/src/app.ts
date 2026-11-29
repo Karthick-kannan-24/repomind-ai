@@ -3,6 +3,7 @@ import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import repositoryRoutes from "./modules/repository/repository.routes.js";
+import analysisRoutes from "./modules/analysis/analysis.routes.js";
 
 const app = express();
 
@@ -24,5 +25,6 @@ app.get("/api/health", (_req, res) => {
 });
 
 app.use("/api/repositories", repositoryRoutes);
+app.use("/api/analysis", analysisRoutes);
 
 export default app;
