@@ -10,7 +10,8 @@ const githubUrlSchema = z
   .refine((value) => {
     try {
       const parsed = new URL(value);
-      const parts = parsed.pathname.split("/").filter(Boolean);
+      const rawPath = value.split("github.com")[1]?.split(/[?#]/)[0] ?? "";
+      const parts = rawPath.split("/").filter(Boolean);
 
       return (
         parsed.protocol === "https:" &&
@@ -19,6 +20,7 @@ const githubUrlSchema = z
         !parsed.password &&
         !parsed.search &&
         !parsed.hash &&
+        !rawPath.includes("//") &&
         parts.length === 2 &&
         !parts.some((part) => part === "." || part === "..") &&
         /^[a-zA-Z0-9-]+$/.test(parts[0] ?? "") &&
