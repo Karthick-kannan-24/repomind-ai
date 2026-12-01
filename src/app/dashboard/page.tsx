@@ -1,6 +1,9 @@
-
 "use client";
 
+import { useState } from "react";
+import type { FormEvent } from "react";
+import { analyzeRepository as analyzeRepositoryApi, ApiError } from "@/lib/api";
+import type { AnalysisApiData } from "@/types/analysis-api";
 import { motion } from "motion/react";
 import {
   GitBranch,
@@ -74,6 +77,36 @@ const repoData = [
 ];
 
 export default function DashboardPage() {
+
+  const [repositoryUrl, setRepositoryUrl] = useState("");
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
+  const [analysisData, setAnalysisData] = useState<AnalysisApiData | null>(null);
+
+  async function handleAnalyzeRepository(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    setAnalysisError(null);
+    setAnalysisData(null);
+    setIsAnalyzing(true);
+
+    try {
+      const response = await analyzeRepositoryApi(repositoryUrl.trim());
+
+      setAnalysisData(response.data);
+    } catch (error) {
+      setAnalysisError(
+        error instanceof ApiError
+          ? error.message
+          : error instanceof Error
+            ? error.message
+            : "Something went wrong.",
+      );
+    } finally {
+      setIsAnalyzing(false);
+    }
+  }
+
   return (
     <div className="min-h-screen bg-[#0B0910] text-[#F4F1F8]">
       <AppSidebar />
@@ -188,24 +221,96 @@ export default function DashboardPage() {
               codebase and generate an engineering report.
             </p>
 
-            <div className="mx-auto mt-6 flex max-w-lg flex-col gap-3 sm:flex-row">
+            <form
+              onSubmit={handleAnalyzeRepository}
+              className="mx-auto mt-6 flex max-w-lg flex-col gap-3 sm:flex-row"
+            >
               <input
                 type="url"
+                value={repositoryUrl}
+                onChange={(event) => setRepositoryUrl(event.target.value)}
                 placeholder="https://github.com/owner/repository"
-                className="min-w-0 flex-1 rounded-xl border border-[#342D40] bg-[#100D17] px-4 py-3 text-sm text-white outline-none transition placeholder:text-[#716980] focus:border-[#7955D9]"
+                required
+                disabled={isAnalyzing}
+                className="min-w-0 flex-1 rounded-xl border border-[#342D40] bg-[#100D17] px-4 py-3 text-sm text-white outline-none transition placeholder:text-[#716980] focus:border-[#7955D9] disabled:opacity-60"
               />
 
-              <button
-                disabled
-                className="flex items-center justify-center gap-2 rounded-xl bg-[#7955D9] px-4 py-3 text-sm font-medium text-white opacity-60"
+              <motion.button
+                type="submit"
+                disabled={isAnalyzing || !repositoryUrl.trim()}
+                whileHover={!isAnalyzing ? { scale: 1.03 } : undefined}
+                whileTap={!isAnalyzing ? { scale: 0.97 } : undefined}
+                className="flex items-center justify-center gap-2 rounded-xl bg-[#7955D9] px-4 py-3 text-sm font-medium text-white transition hover:bg-[#8869E8] disabled:cursor-not-allowed disabled:opacity-60"
               >
-                Analyze <ArrowRight size={15} />
-              </button>
-            </div>
+                {isAnalyzing ? "Analyzing..." : "Analyze"}
+                <ArrowRight size={15} />
+              </motion.button>
+            </form>
 
-            <p className="mt-3 text-[10px] text-[#716980]">
-              GitHub scanning will be implemented on Day 2.
-            </p>
+            {analysisError && (
+              <p className="mt-4 text-sm text-red-400" role="alert">
+                {analysisError}
+              </p>
+            )}
+
+            {isAnalyzing && (
+              <p className="mt-4 text-sm text-[#B9A2FF]">
+                Scanning repository and running AI agents. This may take a
+                while...
+              </p>
+            )}
+
+            {analysisData && (
+              <div className="mx-auto mt-5 max-w-lg rounded-xl border border-[#45365F] bg-[#100D17] p-4 text-left">
+                {analysisData.analysis.status === "completed" && (
+                  <p className="text-sm font-medium text-emerald-400">
+                    Analysis completed successfully!
+                  </p>
+                )}
+
+                {analysisData.analysis.status === "partial" && (
+                  <p className="text-sm font-medium text-amber-400">
+                    Partial analysis completed
+                  </p>
+                )}
+
+                {analysisData.analysis.status === "failed" && (
+                  <div>
+                    <p className="text-sm font-medium text-red-400">
+                      AI analysis failed
+                    </p>
+                    <p className="mt-1 text-xs text-[#91899F]">
+                      {analysisData.analysis.agents
+                        .find((agent) => agent.error)?.error ??
+                        "All AI agents failed to complete the analysis."}
+                    </p>
+                  </div>
+                )}
+
+                <p className="mt-1 text-sm text-white">
+                  {analysisData.repository.fullName}
+                </p>
+
+                {analysisData.analysis.metrics ? (
+                  <p className="mt-2 text-xs text-[#91899F]">
+                    {analysisData.analysis.metrics.totalFindings} findings detected
+                    {" · "}
+                    Health score: {analysisData.analysis.metrics.healthScore}/100
+                  </p>
+                ) : (
+                  <p className="mt-2 text-xs text-amber-400">
+                    No health score available because the AI agents failed to complete
+                    the analysis.
+                  </p>
+                )}
+
+                <p className="mt-2 text-xs text-[#91899F]">
+                  Agents completed: {analysisData.analysis.completedAgents}
+                  {" · "}
+                  Agents failed: {analysisData.analysis.failedAgents}
+                </p>
+              </div>
+            )}
           </section>
 
           <p className="text-center text-[10px] text-[#716980]">

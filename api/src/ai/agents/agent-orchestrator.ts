@@ -60,18 +60,41 @@ async function executeAgent(
   }
 }
 
+function isProviderUnavailable(agent: AgentExecution): boolean {
+  const error = agent.error?.toLowerCase() ?? "";
+
+  return (
+    error.includes("503") ||
+    error.includes("unavailable") ||
+    error.includes("high demand")
+  );
+}
+
 export async function runAnalysisAgents(
   input: OrchestratorInput,
 ): Promise<OrchestratorResult> {
   const startTime = Date.now();
 
-  const agentTasks = [
-    executeAgent("Security Agent", runSecurityAgent, input),
-    executeAgent("Architecture Agent", runArchitectureAgent, input),
-    executeAgent("Code Quality Agent", runQualityAgent, input),
-  ];
+const agents: AgentExecution[] = [];
 
-  const agents = await Promise.all(agentTasks);
+const agentDefinitions = [
+  { name: "Security Agent", fn: runSecurityAgent },
+  { name: "Architecture Agent", fn: runArchitectureAgent },
+  { name: "Code Quality Agent", fn: runQualityAgent },
+];
+
+for (const agent of agentDefinitions) {
+  const result = await executeAgent(agent.name, agent.fn, input);
+
+  agents.push(result);
+
+  if (result.status === "failed" && isProviderUnavailable(result)) {
+    console.warn(
+      `AI provider unavailable. Skipping remaining agents after ${agent.name}.`,
+    );
+    break;
+  }
+}
 
   const successfulAgents = agents.filter((agent) => agent.status === "completed");
 

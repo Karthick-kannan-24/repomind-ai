@@ -8,9 +8,12 @@ import type { OrchestratorResult } from "./agents/agent-orchestrator.js";
 import type { ReportMetrics } from "./report-metrics.js";
 import type { ExecutiveSummary } from "./executive-summary.js";
 
+export type AnalysisStatus = "completed" | "partial" | "failed";
+
 export interface AnalysisReport {
   repositoryName: string;
   generatedAt: string;
+  status: AnalysisStatus;
 
   agents: OrchestratorResult["agents"];
   completedAgents: number;
@@ -19,7 +22,7 @@ export interface AnalysisReport {
   findings: OrchestratorResult["findings"];
   recommendations: string[];
 
-  metrics: ReportMetrics;
+  metrics: ReportMetrics | null;
   executiveSummary: ExecutiveSummary | null;
   summaryError?: string;
 
@@ -34,30 +37,44 @@ export async function generateAnalysisReport(
   // 1. Run the specialized AI agents
   const orchestratorResult = await runAnalysisAgents(input);
 
-  // 2. Calculate metrics using deterministic logic
-  const metrics = calculateReportMetrics(orchestratorResult.findings);
+  // 2. Determine the actual analysis status
+  const status: AnalysisStatus =
+    orchestratorResult.completedAgents === 0
+      ? "failed"
+      : orchestratorResult.failedAgents > 0
+        ? "partial"
+        : "completed";
 
-  // 3. Generate the AI executive summary
+  // 3. Calculate metrics only when at least one agent succeeded
+  const metrics =
+    status === "failed"
+      ? null
+      : calculateReportMetrics(orchestratorResult.findings);
+
+  // 4. Generate executive summary only if analysis has usable results
   let executiveSummary: ExecutiveSummary | null = null;
   let summaryError: string | undefined;
 
-  try {
-    executiveSummary = await generateExecutiveSummary({
-      repositoryName: input.repositoryName,
-      metrics,
-      findings: orchestratorResult.findings,
-    });
-  } catch (error) {
-    summaryError =
-      error instanceof Error
-        ? error.message
-        : "Executive summary generation failed";
+  if (metrics) {
+    try {
+      executiveSummary = await generateExecutiveSummary({
+        repositoryName: input.repositoryName,
+        metrics,
+        findings: orchestratorResult.findings,
+      });
+    } catch (error) {
+      summaryError =
+        error instanceof Error
+          ? error.message
+          : "Executive summary generation failed";
+    }
   }
 
-  // 4. Assemble one unified report
+  // 5. Assemble unified report
   return {
     repositoryName: input.repositoryName,
     generatedAt: new Date().toISOString(),
+    status,
 
     agents: orchestratorResult.agents,
     completedAgents: orchestratorResult.completedAgents,

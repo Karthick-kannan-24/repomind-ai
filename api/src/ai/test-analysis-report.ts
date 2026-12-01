@@ -8,31 +8,31 @@ const input = {
     {
       path: "src/controllers/auth-controller.ts",
       content: `
-export async function login(username: string, password: string) {
-  const query =
-    "SELECT * FROM users WHERE username = '" +
-    username +
-    "' AND password = '" +
-    password +
-    "'";
-  return db.query(query);
-}
-`,
+        export async function login(username: string, password: string) {
+          const query =
+            "SELECT * FROM users WHERE username = '" +
+            username +
+            "' AND password = '" +
+            password +
+            "'";
+          return db.query(query);
+        }
+        `,
     },
     {
       path: "src/services/user-service.ts",
       content: `
-export async function getUsers(userIds: number[]) {
-  const users = [];
+      export async function getUsers(userIds: number[]) {
+        const users = [];
 
-  for (const id of userIds) {
-    const response = await fetch("https://api.example.com/users/" + id);
-    const user = await response.json();
-    users.push(user);
-  }
+        for (const id of userIds) {
+          const response = await fetch("https://api.example.com/users/" + id);
+          const user = await response.json();
+          users.push(user);
+        }
 
-  return users;
-}
+        return users;
+      }
 
 export async function getActiveUsers(userIds: number[]) {
   const users = [];
@@ -77,9 +77,10 @@ async function main() {
   console.log("Repository:", report.repositoryName);
   console.log("Agents completed:", report.completedAgents);
   console.log("Agents failed:", report.failedAgents);
-  console.log("Findings:", report.metrics.totalFindings);
-  console.log("Risk score:", report.metrics.riskScore);
-  console.log("Health score:", report.metrics.healthScore);
+  console.log("Report status:", report.status);
+  console.log("Findings:", report.metrics?.totalFindings ?? "N/A");
+  console.log("Risk score:", report.metrics?.riskScore ?? "N/A");
+  console.log("Health score:", report.metrics?.healthScore ?? "N/A");
   console.log("Recommendations:", report.recommendations.length);
   console.log("Executive summary:", report.executiveSummary ? "Generated" : "Failed");
   console.log("Duration:", report.totalDurationMs, "ms");
