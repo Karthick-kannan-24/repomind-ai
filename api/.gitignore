@@ -2,3 +2,8 @@ node_modules
 dist
 .env
 /src/generated/prisma
+
+# Local AI tooling files
+.agents/
+.claude/
+.windsurf/
