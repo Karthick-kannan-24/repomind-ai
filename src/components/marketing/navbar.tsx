@@ -46,7 +46,7 @@ export function Navbar() {
 
         {/* Action */}
         <a
-          href="#analyze"
+          href="/signin"
           className="group inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-3.5 py-2 text-[13px] transition-all hover:border-[#7955d9]/50 hover:bg-[#7955d9]/10"
         >
           <GitBranch size={15} />

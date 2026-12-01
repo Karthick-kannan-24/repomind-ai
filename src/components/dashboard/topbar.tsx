@@ -1,10 +1,34 @@
 
 "use client";
 
+import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
-import { Search, Bell, Plus } from "lucide-react";
+import { Search, Bell, Plus, LogOut } from "lucide-react";
+import { logoutUser } from "@/lib/api";
 
 export function Topbar() {
+  const router = useRouter();
+  const [isSigningOut, setIsSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState("");
+
+  async function handleSignOut() {
+    setIsSigningOut(true);
+    setSignOutError("");
+
+    try {
+      await logoutUser();
+
+      setIsSigningOut(false);
+
+      router.replace("/signin");
+      router.refresh();
+    } catch {
+      setSignOutError("Sign out failed. Please try again.");
+      setIsSigningOut(false);
+    }
+  }
+
   return (
     <header className="sticky top-0 z-30 flex h-[72px] items-center justify-between border-b border-white/[0.06] bg-[#0B0910]/85 px-5 backdrop-blur-xl sm:px-8">
       <div>
@@ -15,7 +39,6 @@ export function Topbar() {
       </div>
 
       <div className="flex items-center gap-3">
-        {/* Search */}
         <button className="hidden items-center gap-2 rounded-xl border border-[#2B2535] bg-[#15121B] px-3 py-2.5 transition hover:border-[#493A62] md:flex">
           <Search size={15} className="text-[#80778F]" />
           <span className="text-xs text-[#80778F]">Search</span>
@@ -24,7 +47,6 @@ export function Topbar() {
           </kbd>
         </button>
 
-        {/* Notifications */}
         <button
           aria-label="Notifications"
           className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-[#2B2535] bg-[#15121B] text-[#A49BAF] transition hover:text-white"
@@ -33,7 +55,6 @@ export function Topbar() {
           <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-[#B9A2FF]" />
         </button>
 
-        {/* New analysis */}
         <motion.a
           href="#analyze"
           whileHover={{ scale: 1.03 }}
@@ -43,7 +64,23 @@ export function Topbar() {
           <Plus size={15} />
           <span className="hidden sm:inline">New analysis</span>
         </motion.a>
+
+        <button
+          type="button"
+          onClick={handleSignOut}
+          disabled={isSigningOut}
+          className="flex items-center gap-2 rounded-xl border border-[#2B2535] bg-[#15121B] px-3.5 py-2.5 text-xs font-medium text-[#A49BAF] transition hover:border-red-500/40 hover:text-red-400 disabled:opacity-50"
+        >
+          <LogOut size={15} />
+          <span>{isSigningOut ? "Signing out..." : "Sign Out"}</span>
+        </button>
       </div>
+
+      {signOutError && (
+        <p role="alert" className="absolute right-5 top-full mt-2 text-xs text-red-400">
+          {signOutError}
+        </p>
+      )}
     </header>
   );
 }

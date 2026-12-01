@@ -120,6 +120,8 @@ export async function analyzeRepositoryController(
 
   activeAnalyses++;
 
+  console.log("[Analysis] Request received:", validation.data.repositoryUrl);
+
   const analysisPromise = analyzeRepository(
     validation.data.repositoryUrl
   );
@@ -135,6 +137,7 @@ export async function analyzeRepositoryController(
   );
 
   try {
+    console.log("[Analysis] Starting repository analysis...");
     const result = await withTimeout(
       analysisPromise,
       ANALYSIS_TIMEOUT_MS

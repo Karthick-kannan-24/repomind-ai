@@ -8,8 +8,8 @@ if (!apiKey) {
   throw new Error("GEMINI_API_KEY is missing from environment variables");
 }
 
-const REQUEST_TIMEOUT_MS = 60_000;
-const MAX_RETRIES = 1;
+const REQUEST_TIMEOUT_MS = 25_000;
+const MAX_RETRIES = 0;
 const RETRY_DELAY_MS = 1_000;
 
 const ai = new GoogleGenAI({

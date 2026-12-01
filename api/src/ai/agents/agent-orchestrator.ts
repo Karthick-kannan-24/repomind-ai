@@ -50,6 +50,7 @@ async function executeAgent(
       result,
     };
   } catch (error) {
+    console.error(`[${agentName}] Failed:`, error);
     return {
       agent: agentName,
       status: "failed",

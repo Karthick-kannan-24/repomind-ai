@@ -1,7 +1,6 @@
 
 "use client";
 
-import { useState } from "react";
 import { motion } from "motion/react";
 import {
   ArrowRight,
@@ -23,14 +22,6 @@ const agents = [
 ];
 
 export function Hero() {
-  const [repoUrl, setRepoUrl] = useState("");
-
-  const handleAnalyze = () => {
-    if (!repoUrl.trim()) return;
-
-    // Temporary UI behavior. Real API integration comes later.
-    window.location.href = `/dashboard?repo=${encodeURIComponent(repoUrl.trim())}`;
-  };
 
   return (
     <section id="analyze" className="relative px-5 pb-24 pt-20 md:pt-28">
@@ -67,35 +58,18 @@ export function Hero() {
             turns complexity into actionable insights.
           </p>
 
-          {/* URL input */}
+          {/* Get started CTA */}
           <motion.div
-            whileHover={{ y: -1 }}
-            className="rm-glass rm-glow mx-auto mt-10 max-w-[690px] rounded-2xl p-2"
+            whileHover={{ y: -2 }}
+            className="mt-10 flex justify-center"
           >
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <div className="flex min-w-0 flex-1 items-center gap-3 px-3">
-                <GitBranch size={19} className="shrink-0 text-[#92889f]" />
-                <input
-                  value={repoUrl}
-                  onChange={(e) => setRepoUrl(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") handleAnalyze();
-                  }}
-                  placeholder="https://GitBranch.com/owner/repository"
-                  className="h-12 w-full min-w-0 bg-transparent text-sm text-white outline-none placeholder:text-[#6f687b]"
-                />
-              </div>
-
-              <motion.button
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.97 }}
-                onClick={handleAnalyze}
-                className="flex h-12 items-center justify-center gap-2 rounded-xl bg-[#7955d9] px-5 text-sm font-medium text-white transition-colors hover:bg-[#886ce3]"
-              >
-                Analyze repository
-                <ArrowRight size={15} />
-              </motion.button>
-            </div>
+            <a
+              href="/signup"
+              className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[#7955d9] px-7 text-sm font-medium text-white transition-colors hover:bg-[#886ce3]"
+            >
+              Get started
+              <ArrowRight size={16} />
+            </a>
           </motion.div>
 
           <div className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-xs text-[#777184]">

@@ -2,6 +2,19 @@ import type { AnalysisApiResponse } from "@/types/analysis-api";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
+export interface AuthUser {
+  id: string;
+  email: string;
+  createdAt: string;
+}
+
+interface AuthResponse {
+  success: boolean;
+  user?: AuthUser;
+  error?: string;
+  message?: string;
+}
+
 interface ApiErrorResponse {
   success: false;
   message: string;
@@ -29,6 +42,7 @@ export async function analyzeRepository(
   headers: {
     "Content-Type": "application/json",
   },
+  credentials: "include",
   body: JSON.stringify({ repositoryUrl }),
   signal: AbortSignal.timeout(130_000),
 });
@@ -45,4 +59,48 @@ export async function analyzeRepository(
   }
 
   return result as AnalysisApiResponse;
+}
+
+async function authRequest(
+  endpoint: string,
+  method: "GET" | "POST",
+  body?: { email: string; password: string },
+): Promise<AuthResponse> {
+  if (!API_URL) {
+    throw new Error("API URL is not configured.");
+  }
+
+  const response = await fetch(`${API_URL}/api/auth/${endpoint}`, {
+    method,
+    headers: body ? { "Content-Type": "application/json" } : undefined,
+    credentials: "include",
+    body: body ? JSON.stringify(body) : undefined,
+  });
+
+  const result = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    throw new ApiError(
+      result?.error ?? result?.message ?? "Authentication failed.",
+      response.status,
+    );
+  }
+
+  return result as AuthResponse;
+}
+
+export function signupUser(email: string, password: string) {
+  return authRequest("signup", "POST", { email, password });
+}
+
+export function signinUser(email: string, password: string) {
+  return authRequest("login", "POST", { email, password });
+}
+
+export function getCurrentUser() {
+  return authRequest("me", "GET");
+}
+
+export function logoutUser() {
+  return authRequest("logout", "POST");
 }

@@ -4,6 +4,8 @@ import cors from "cors";
 import helmet from "helmet";
 import repositoryRoutes from "./modules/repository/repository.routes.js";
 import analysisRoutes from "./modules/analysis/analysis.routes.js";
+import cookieParser from "cookie-parser";
+import authRoutes from "./modules/auth/auth.routes.js";
 
 const app = express();
 
@@ -12,8 +14,11 @@ app.use(helmet());
 app.use(
   cors({
     origin: process.env.CLIENT_URL || "http://localhost:3000",
+    credentials: true,
   })
 );
+
+app.use(cookieParser());
 
 app.use(express.json({ limit: "1mb" }));
 
@@ -26,5 +31,6 @@ app.get("/api/health", (_req, res) => {
 
 app.use("/api/repositories", repositoryRoutes);
 app.use("/api/analysis", analysisRoutes);
+app.use("/api/auth", authRoutes);
 
 export default app;
