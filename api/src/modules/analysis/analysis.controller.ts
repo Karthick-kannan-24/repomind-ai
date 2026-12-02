@@ -1,6 +1,8 @@
 import type { Request, Response } from "express";
 import { analysisRequestSchema } from "./analysis.schema.js";
 import { analyzeRepository } from "./analysis.service.js";
+import type { AuthenticatedRequest } from "../../middleware/auth.js";
+import { prisma } from "../../config/database.js";
 
 let activeAnalyses = 0;
 
@@ -93,7 +95,7 @@ function getSafeErrorResponse(error: unknown) {
 }
 
 export async function analyzeRepositoryController(
-  req: Request,
+  req: AuthenticatedRequest,
   res: Response
 ): Promise<void> {
   const validation = analysisRequestSchema.safeParse(req.body);
@@ -122,8 +124,17 @@ export async function analyzeRepositoryController(
 
   console.log("[Analysis] Request received:", validation.data.repositoryUrl);
 
+  if (!req.userId) {
+    res.status(401).json({
+      success: false,
+      message: "Authentication required",
+    });
+    return;
+  }
+
   const analysisPromise = analyzeRepository(
-    validation.data.repositoryUrl
+    validation.data.repositoryUrl,
+    req.userId
   );
 
   // Release the concurrency slot only when the actual analysis finishes.
@@ -159,5 +170,107 @@ export async function analyzeRepositoryController(
         message: safeError.message,
       });
     }
+  }
+}
+
+export async function getAnalysisHistoryController(
+  req: AuthenticatedRequest,
+  res: Response,
+): Promise<void> {
+  if (!req.userId) {
+    res.status(401).json({
+      success: false,
+      message: "Authentication required",
+    });
+    return;
+  }
+
+  try {
+    const analyses = await prisma.analysis.findMany({
+      where: {
+        userId: req.userId,
+      },
+      select: {
+        id: true,
+        repositoryName: true,
+        repositoryUrl: true,
+        status: true,
+        healthScore: true,
+        totalFindings: true,
+        createdAt: true,
+      },
+      orderBy: {
+        createdAt: "desc",
+      },
+      take: 20,
+    });
+
+    res.status(200).json({
+      success: true,
+      data: analyses,
+    });
+  } catch (error) {
+    console.error("Analysis history error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to retrieve analysis history.",
+    });
+  }
+}
+
+export async function getAnalysisByIdController(
+  req: AuthenticatedRequest,
+  res: Response,
+): Promise<void> {
+  if (!req.userId) {
+    res.status(401).json({
+      success: false,
+      message: "Authentication required",
+    });
+    return;
+  }
+
+  const { id } = req.params;
+
+  if (typeof id !== "string" || !id.trim()) {
+    res.status(400).json({
+      success: false,
+      message: "Invalid analysis ID.",
+    });
+    return;
+  }
+
+  try {
+    const analysis = await prisma.analysis.findFirst({
+      where: {
+        id,
+        userId: req.userId,
+      },
+    });
+
+    if (!analysis) {
+      res.status(404).json({
+        success: false,
+        message: "Analysis report not found.",
+      });
+      return;
+    }
+
+    res.status(200).json({
+      success: true,
+      data: {
+        id: analysis.id,
+        createdAt: analysis.createdAt,
+        ...analysis.report as object,
+      },
+    });
+  } catch (error) {
+    console.error("Analysis retrieval error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to retrieve analysis report.",
+    });
   }
 }

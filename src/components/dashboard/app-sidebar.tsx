@@ -2,6 +2,7 @@
 "use client";
 
 import { motion } from "motion/react";
+import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   GitBranch,
@@ -15,13 +16,14 @@ const navItems = [
   { label: "Overview", href: "/dashboard", icon: LayoutDashboard },
   { label: "Repositories", href: "/dashboard/repositories", icon: GitBranch },
   { label: "Analyses", href: "/dashboard/analyses", icon: Layers },
-  { label: "Security", href: "/dashboard/analyses?tab=security", icon: ShieldCheck },
+  { label: "Security", href: "/dashboard/security", icon: ShieldCheck },
 ];
 
 export function AppSidebar() {
+  const pathname = usePathname();
+
   return (
     <aside className="fixed inset-y-0 left-0 z-40 hidden w-[250px] flex-col border-r border-white/[0.06] bg-[#0D0A12] px-5 py-6 lg:flex">
-      {/* Brand */}
       <a href="/" className="mb-10 flex items-center gap-3 px-1">
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#7955D9] shadow-[0_0_24px_rgba(121,85,217,0.2)]">
           <Sparkles size={18} className="text-white" />
@@ -37,16 +39,19 @@ export function AppSidebar() {
         </div>
       </a>
 
-      {/* Navigation label */}
       <p className="mb-3 px-3 text-[10px] font-medium uppercase tracking-[0.16em] text-[#716A80]">
         Workspace
       </p>
 
-      {/* Links */}
       <nav className="space-y-1">
         {navItems.map((item) => {
           const Icon = item.icon;
-          const active = item.label === "Overview";
+
+          const active =
+            item.href === "/dashboard"
+              ? pathname === "/dashboard"
+              : pathname === item.href ||
+                pathname.startsWith(`${item.href}/`);
 
           return (
             <motion.a
@@ -70,7 +75,6 @@ export function AppSidebar() {
         })}
       </nav>
 
-      {/* Agent promo */}
       <div className="mt-auto mb-4 rounded-2xl border border-[#2B2535] bg-[#15121B] p-4">
         <div className="flex items-center gap-2">
           <Sparkles size={14} className="text-[#B9A2FF]" />
@@ -84,7 +88,7 @@ export function AppSidebar() {
         </p>
 
         <div className="mt-3 flex gap-1.5">
-          {[ "#EF646C", "#B9A2FF", "#8BA9D9", "#E4C36A" ].map((color, i) => (
+          {["#EF646C", "#B9A2FF", "#8BA9D9", "#E4C36A"].map((color, i) => (
             <div
               key={i}
               className="h-1.5 flex-1 rounded-full"
@@ -94,7 +98,6 @@ export function AppSidebar() {
         </div>
       </div>
 
-      {/* Settings */}
       <a
         href="/dashboard/settings"
         className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-[#A49BAF] transition hover:bg-white/[0.04] hover:text-white"
@@ -103,7 +106,6 @@ export function AppSidebar() {
         Settings
       </a>
 
-      {/* User */}
       <div className="mt-3 border-t border-white/[0.06] pt-4">
         <div className="flex items-center gap-3 px-2">
           <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#7955D9] to-[#B9A2FF] text-xs font-semibold text-white">

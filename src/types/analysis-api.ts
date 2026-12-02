@@ -105,3 +105,26 @@ export interface AnalysisApiResponse {
   message: string;
   data: AnalysisApiData;
 }
+
+export interface AnalysisHistoryItem {
+  id: string;
+  repositoryName: string;
+  repositoryUrl: string;
+  status: AnalysisStatus;
+  healthScore: number | null;
+  totalFindings: number;
+  createdAt: string;
+}
+
+export interface AnalysisHistoryResponse {
+  success: boolean;
+  data: AnalysisHistoryItem[];
+}
+
+export interface AnalysisDetailResponse {
+  success: boolean;
+  data: AnalysisApiData & {
+    id: string;
+    createdAt: string;
+  };
+}

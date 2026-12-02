@@ -1,10 +1,12 @@
-
+import { Prisma } from "../../generated/prisma/client.js";
+import { prisma } from "../../config/database.js";
 import { scanRepository } from "../repository/repository.service.js";
 import { repositoryUrlSchema } from "../repository/repository.schema.js";
 import { generateAnalysisReport } from "../../ai/analysis-report.js";
 
 export async function analyzeRepository(
-  repositoryUrl: string
+  repositoryUrl: string,
+  userId: string,
 ) {
   // 1. Parse and validate GitHub repository URL
   const parsed = repositoryUrlSchema.parse({
@@ -16,17 +18,17 @@ export async function analyzeRepository(
   // 2. Scan the GitHub repository
   const scanResult = await scanRepository(owner, repo);
 
-  // 3. Extract safe AI context (never expose raw source in API response)
+  // 3. Extract safe AI context
   const { sourceFiles } = scanResult.context;
 
-  // 4. Run AI analysis and generate unified report
+  // 4. Run AI analysis
   const analysisReport = await generateAnalysisReport({
     repositoryName: scanResult.repository.fullName,
     files: sourceFiles,
   });
 
-  // 5. Return combined scanner + AI results
-  return {
+  // 5. Build complete analysis response
+  const result = {
     repository: {
       name: scanResult.repository.name,
       fullName: scanResult.repository.fullName,
@@ -34,13 +36,26 @@ export async function analyzeRepository(
       url: scanResult.repository.url,
       defaultBranch: scanResult.repository.defaultBranch,
     },
-
     scan: {
       stats: scanResult.stats,
       treeTruncated: scanResult.treeTruncated,
       techStack: scanResult.techStack,
     },
-
     analysis: analysisReport,
   };
+
+  // 6. Persist report for the authenticated user
+  await prisma.analysis.create({
+    data: {
+      userId,
+      repositoryName: scanResult.repository.fullName,
+      repositoryUrl: scanResult.repository.url,
+      status: analysisReport.status,
+      healthScore: analysisReport.metrics?.healthScore ?? null,
+      totalFindings: analysisReport.metrics?.totalFindings ?? 0,
+      report: JSON.parse(JSON.stringify(result)) as Prisma.InputJsonValue,
+    },
+  });
+
+  return result;
 }

@@ -1,4 +1,7 @@
-import type { AnalysisApiResponse } from "@/types/analysis-api";
+import type { AnalysisApiResponse,
+  AnalysisHistoryResponse,
+  AnalysisDetailResponse,
+} from "@/types/analysis-api";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -103,4 +106,55 @@ export function getCurrentUser() {
 
 export function logoutUser() {
   return authRequest("logout", "POST");
+}
+
+export async function getAnalysisHistory(): Promise<AnalysisHistoryResponse> {
+  if (!API_URL) {
+    throw new Error("API URL is not configured.");
+  }
+
+  const response = await fetch(`${API_URL}/api/analysis`, {
+    method: "GET",
+    credentials: "include",
+    cache: "no-store",
+  });
+
+  const result = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    throw new ApiError(
+      result?.message ?? "Failed to retrieve analysis history.",
+      response.status,
+    );
+  }
+
+  return result as AnalysisHistoryResponse;
+}
+
+export async function getAnalysisById(
+  id: string,
+): Promise<AnalysisDetailResponse> {
+  if (!API_URL) {
+    throw new Error("API URL is not configured.");
+  }
+
+  const response = await fetch(
+    `${API_URL}/api/analysis/${encodeURIComponent(id)}`,
+    {
+      method: "GET",
+      credentials: "include",
+      cache: "no-store",
+    },
+  );
+
+  const result = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    throw new ApiError(
+      result?.message ?? "Failed to retrieve analysis report.",
+      response.status,
+    );
+  }
+
+  return result as AnalysisDetailResponse;
 }
