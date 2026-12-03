@@ -7,7 +7,9 @@ interface FindingsListProps {
 }
 
 export function FindingsList({ findings }: FindingsListProps) {
-  if (findings.length === 0) {
+  const safeFindings = Array.isArray(findings) ? findings : [];
+
+  if (safeFindings.length === 0) {
     return (
       <section className="rounded-2xl border border-[#2B2535] bg-[#15121B] p-8 text-center">
         <p className="text-sm text-[#A49BAF]">
@@ -19,7 +21,7 @@ export function FindingsList({ findings }: FindingsListProps) {
 
   return (
     <section aria-label="Findings" className="space-y-3">
-      {findings.map((finding, index) => (
+      {safeFindings.map((finding, index) => (
         <details
           key={`${finding.filePath}-${finding.title}-${index}`}
           className="group overflow-hidden rounded-xl border border-[#2B2535] bg-[#15121B]"
@@ -89,7 +91,7 @@ export function FindingsList({ findings }: FindingsListProps) {
                 {finding.category}
               </span>
 
-              {finding.detectedBy.map((agent) => (
+              {(finding.detectedBy ?? []).map((agent) => (
                 <span
                   key={agent}
                   className="rounded-md border border-[#403354] px-2 py-1 text-[10px] text-[#A49BAF]"

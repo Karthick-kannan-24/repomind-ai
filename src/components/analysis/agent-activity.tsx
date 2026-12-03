@@ -6,7 +6,9 @@ interface AgentActivityProps {
 }
 
 export function AgentActivity({ agents }: AgentActivityProps) {
-  if (agents.length === 0) {
+  const safeAgents = Array.isArray(agents) ? agents : [];
+
+  if (safeAgents.length === 0) {
     return (
       <section className="rounded-2xl border border-[#2B2535] bg-[#15121B] p-6">
         <p className="text-sm text-[#A49BAF]">
@@ -18,7 +20,7 @@ export function AgentActivity({ agents }: AgentActivityProps) {
 
   return (
     <section aria-label="Agent activity" className="space-y-3">
-      {agents.map((agent, index) => {
+     {safeAgents.map((agent, index) => {
         const completed = agent.status === "completed";
 
         return (
@@ -37,7 +39,7 @@ export function AgentActivity({ agents }: AgentActivityProps) {
                     {agent.agent}
                   </h3>
                   <p className="mt-1 text-xs text-[#80778F]">
-                    {agent.findings.length} findings identified
+                    {Array.isArray(agent.findings) ? agent.findings.length : 0} findings identified
                   </p>
                 </div>
               </div>

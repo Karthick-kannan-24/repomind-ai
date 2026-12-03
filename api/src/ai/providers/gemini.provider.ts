@@ -9,8 +9,8 @@ if (!apiKey) {
 }
 
 const REQUEST_TIMEOUT_MS = 25_000;
-const MAX_RETRIES = 0;
-const RETRY_DELAY_MS = 1_000;
+const MAX_RETRIES = 1;
+const RETRY_DELAY_MS = 2_000;
 
 const ai = new GoogleGenAI({
   apiKey,
