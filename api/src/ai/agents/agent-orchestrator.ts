@@ -5,6 +5,7 @@ import { runQualityAgent } from "./quality-agent.js";
 import { deduplicateFindings } from "../finding-deduplicator.js";   
 import type { DeduplicatedFinding } from "../finding-deduplicator.js";
 import type { AgentResponse } from "../ai.schemas.js";
+import { validateFindingEvidence } from "../evidence-validator.js";
 
 export type AgentStatus = "completed" | "failed";
 
@@ -102,7 +103,13 @@ for (const agent of agentDefinitions) {
  const findings = deduplicateFindings(
   successfulAgents.map((agent) => ({
     agent: agent.agent,
-    findings: agent.result?.findings ?? [],
+    findings: (agent.result?.findings ?? []).map((finding) => ({
+      ...finding,
+      evidenceValidation: validateFindingEvidence(
+        finding,
+        input.files,
+      ),
+    })),
   })),
 );
 
