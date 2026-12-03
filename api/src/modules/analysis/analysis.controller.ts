@@ -112,6 +112,15 @@ export async function analyzeRepositoryController(
     return;
   }
 
+    // Check authentication before consuming a concurrency slot.
+  if (!req.userId) {
+    res.status(401).json({
+      success: false,
+      message: "Authentication required",
+    });
+    return;
+  }
+
   if (activeAnalyses >= MAX_CONCURRENT_ANALYSES) {
     res.status(429).json({
       success: false,
@@ -123,15 +132,7 @@ export async function analyzeRepositoryController(
   activeAnalyses++;
 
   console.log("[Analysis] Request received:", validation.data.repositoryUrl);
-
-  if (!req.userId) {
-    res.status(401).json({
-      success: false,
-      message: "Authentication required",
-    });
-    return;
-  }
-
+  
   const analysisPromise = analyzeRepository(
     validation.data.repositoryUrl,
     req.userId

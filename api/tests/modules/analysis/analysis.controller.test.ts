@@ -1,5 +1,7 @@
+
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import type { Request, Response } from "express";
+import type { Response } from "express";
+import type { AuthenticatedRequest } from "../../../src/middleware/auth.js";
 
 const { analyzeRepositoryMock } = vi.hoisted(() => ({
   analyzeRepositoryMock: vi.fn(),
@@ -22,60 +24,62 @@ function createMockResponse() {
   };
 }
 
+function createAuthenticatedRequest(): AuthenticatedRequest {
+  return {
+    userId: "test-user-123",
+    body: {
+      repositoryUrl: "https://github.com/expressjs/express",
+    },
+  } as AuthenticatedRequest;
+}
+
 describe("Analysis Controller", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
+  it("should reject invalid repository URLs with 400", async () => {
+    const mock = createMockResponse();
 
-it("should reject invalid repository URLs with 400", async () => {
-  const mock = createMockResponse();
+    await analyzeRepositoryController(
+      {
+        body: {
+          repositoryUrl: "https://evil.com/owner/repo",
+        },
+      } as AuthenticatedRequest,
+      mock.res,
+    );
 
-  await analyzeRepositoryController(
-    {
-      body: {
-        repositoryUrl: "https://evil.com/owner/repo",
-      },
-    } as Request,
-    mock.res,
-  );
+    expect(mock.status).toHaveBeenCalledWith(400);
+    expect(analyzeRepositoryMock).not.toHaveBeenCalled();
+  });
 
-  expect(mock.status).toHaveBeenCalledWith(400);
-  expect(analyzeRepositoryMock).not.toHaveBeenCalled();
-});
+  it("should hide internal error details from the client", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 
+    analyzeRepositoryMock.mockRejectedValue(
+      new Error("Database password leaked: secret123"),
+    );
 
-it("should hide internal error details from the client", async () => {
-  const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const mock = createMockResponse();
 
-  analyzeRepositoryMock.mockRejectedValue(
-    new Error("Database password leaked: secret123"),
-  );
+    await analyzeRepositoryController(
+      createAuthenticatedRequest(),
+      mock.res,
+    );
 
-  const mock = createMockResponse();
+    expect(mock.status).toHaveBeenCalledWith(500);
 
-  await analyzeRepositoryController(
-    {
-      body: {
-        repositoryUrl: "https://github.com/expressjs/express",
-      },
-    } as Request,
-    mock.res,
-  );
+    const responseBody = mock.json.mock.calls[0][0];
 
-  expect(mock.status).toHaveBeenCalledWith(500);
+    expect(responseBody.message).toBe(
+      "An unexpected error occurred during analysis.",
+    );
 
-  const responseBody = mock.json.mock.calls[0][0];
+    expect(JSON.stringify(responseBody)).not.toContain("secret123");
 
-  expect(responseBody.message).toBe(
-    "An unexpected error occurred during analysis.",
-  );
-
-  expect(JSON.stringify(responseBody)).not.toContain("secret123");
-
-  errorSpy.mockRestore();
-});
-
+    errorSpy.mockRestore();
+  });
 
   it("should return 504 when analysis exceeds the timeout", async () => {
     vi.useFakeTimers();
@@ -94,11 +98,7 @@ it("should hide internal error details from the client", async () => {
 
     try {
       const requestPromise = analyzeRepositoryController(
-        {
-          body: {
-            repositoryUrl: "https://github.com/expressjs/express",
-          },
-        } as Request,
+        createAuthenticatedRequest(),
         mock.res,
       );
 
@@ -107,7 +107,6 @@ it("should hide internal error details from the client", async () => {
 
       expect(mock.status).toHaveBeenCalledWith(504);
     } finally {
-      // Finish the underlying analysis and release its concurrency slot.
       resolveAnalysis({ success: true });
       await Promise.resolve();
 
@@ -125,27 +124,26 @@ it("should hide internal error details from the client", async () => {
       }),
     );
 
-    const body = {
-      repositoryUrl: "https://github.com/expressjs/express",
-    };
-
     const first = createMockResponse();
     const second = createMockResponse();
     const third = createMockResponse();
 
     const firstRequest = analyzeRepositoryController(
-      { body } as Request,
+      createAuthenticatedRequest(),
       first.res,
     );
 
     const secondRequest = analyzeRepositoryController(
-      { body } as Request,
+      createAuthenticatedRequest(),
       second.res,
     );
 
     await Promise.resolve();
 
-    await analyzeRepositoryController({ body } as Request, third.res);
+    await analyzeRepositoryController(
+      createAuthenticatedRequest(),
+      third.res,
+    );
 
     expect(third.status).toHaveBeenCalledWith(429);
     expect(analyzeRepositoryMock).toHaveBeenCalledTimes(2);
