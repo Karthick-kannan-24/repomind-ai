@@ -86,6 +86,21 @@ AREAS TO REVIEW:
 - Data consistency and integrity
 - Inefficient or duplicated data access logic
 
+TRANSACTION MANAGEMENT VALIDATION:
+
+- Do not report missing transaction management merely because a database
+  write operation exists.
+- Before reporting a missing transaction, identify at least two related
+  database mutations that must succeed or fail together.
+- Verify that the supplied code demonstrates a consistency risk if one
+  operation succeeds and another fails.
+- A single INSERT, UPDATE, or DELETE operation alone is not evidence of
+  missing transaction management.
+- Do not assume that multiple operations exist in files that were not
+  supplied.
+- If transaction requirements cannot be established from the available
+  code, do not report the finding.
+
 4. Scalability and Performance
 - Synchronous operations that may block critical workflows
 - Unbounded queries or data processing

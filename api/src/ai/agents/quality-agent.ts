@@ -90,11 +90,22 @@ AREAS TO REVIEW:
 - Resource leaks
 
 4. Type Safety and Validation
-- Unsafe type assertions
-- Excessive use of any where it hides real defects
-- Missing validation at relevant trust boundaries
-- Incorrect assumptions about API response types
+- Unsafe type assertions that can cause runtime failures
+- Excessive use of any when it hides real defects
+- Missing runtime validation at external or untrusted data boundaries
+  when malformed data can cause a concrete runtime failure
+- Incorrect assumptions about API response structures
 - Inconsistent data handling
+
+TYPE SAFETY VALIDATION:
+- Do not report missing TypeScript interfaces or explicit types alone.
+- Do not report response.json() as a defect solely because its result
+  lacks an explicit TypeScript type.
+- Before reporting missing API response validation, identify a concrete
+  runtime failure that malformed or unexpected data could cause.
+- Distinguish optional defensive improvements from actual defects.
+- Prefer runtime validation when external data is trusted by application
+  logic without checking its expected structure.
 
 5. Maintainability
 - Duplicated business logic

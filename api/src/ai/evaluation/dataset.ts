@@ -1,4 +1,3 @@
-
 export type EvaluationAgent =
   | "Security Agent"
   | "Architecture Agent"
@@ -13,6 +12,7 @@ export interface EvaluationCase {
     content: string;
   }[];
   expectedIssues: string[];
+  acceptedIssues?: string[];
 }
 
 export const evaluationDataset: EvaluationCase[] = [
@@ -164,6 +164,7 @@ export async function getUsers(ids: number[]) {
       },
     ],
     expectedIssues: ["sequential http requests"],
+    acceptedIssues: ["missing error handling for network requests"],
   },
   {
     id: "QUAL-002",
@@ -185,8 +186,10 @@ export async function getUserName(id: number) {
 `,
       },
     ],
-    expectedIssues: [
-      "unsafe assumptions about external data structure",
+    expectedIssues: ["unsafe assumptions about external data structure"],
+    acceptedIssues: [
+      "unchecked fetch response",
+      "missing HTTP response status check",
     ],
   },
 

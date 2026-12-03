@@ -1,4 +1,3 @@
-
 import "dotenv/config";
 
 import { writeFile } from "node:fs/promises";
@@ -31,21 +30,25 @@ interface EvaluationResult {
   matched: string[];
   unmatched: string[];
   unreviewedFindings: string[];
+  accepted: string[];
   error?: string;
 }
 
 function matchFindings(
   expectedIssues: string[],
   findings: Finding[],
+  acceptedIssues: string[] = [],
 ): {
   matched: string[];
   unmatched: string[];
+  accepted: string[];
   unreviewedFindings: string[];
 } {
   const usedFindingIndexes = new Set<number>();
 
   const matched: string[] = [];
   const unmatched: string[] = [];
+  const accepted: string[] = [];
 
   for (const expected of expectedIssues) {
     const findingIndex = findings.findIndex(
@@ -63,6 +66,19 @@ function matchFindings(
     matched.push(expected);
   }
 
+  for (const acceptedIssue of acceptedIssues) {
+    const findingIndex = findings.findIndex(
+      (finding, index) =>
+        !usedFindingIndexes.has(index) &&
+        matchesExpectedIssue(acceptedIssue, finding),
+    );
+
+    if (findingIndex === -1) continue;
+
+    usedFindingIndexes.add(findingIndex);
+    accepted.push(acceptedIssue);
+  }
+
   const unreviewedFindings = findings
     .filter((_, index) => !usedFindingIndexes.has(index))
     .map((finding) => finding.title);
@@ -70,6 +86,7 @@ function matchFindings(
   return {
     matched,
     unmatched,
+    accepted,
     unreviewedFindings,
   };
 }
@@ -92,19 +109,17 @@ async function runEvaluation(): Promise<void> {
         files: testCase.files,
       });
 
-      const detected = response.findings.map(
-        (finding) => finding.title,
-      );
+      const detected = response.findings.map((finding) => finding.title);
 
-      const {
-        matched,
-        unmatched,
-        unreviewedFindings,
-      } = matchFindings(testCase.expectedIssues, response.findings);
+      const { matched, unmatched, accepted, unreviewedFindings } =
+        matchFindings(
+          testCase.expectedIssues,
+          response.findings,
+          testCase.acceptedIssues,
+        );
 
       const status =
-        unmatched.length === 0 &&
-        unreviewedFindings.length === 0
+        unmatched.length === 0 && unreviewedFindings.length === 0
           ? "passed"
           : "failed";
 
@@ -118,6 +133,7 @@ async function runEvaluation(): Promise<void> {
         matched,
         unmatched,
         unreviewedFindings,
+        accepted,
       });
 
       console.log(`Status: ${status.toUpperCase()}`);
@@ -126,22 +142,19 @@ async function runEvaluation(): Promise<void> {
       console.log(`Matched: ${matched.length}`);
       console.log(`Missed: ${unmatched.length}`);
       console.log(`Unreviewed findings: ${unreviewedFindings.length}`);
+      console.log(`Accepted: ${accepted.length}`);
 
       if (unmatched.length > 0) {
         console.log("Missed issues:", unmatched.join(", "));
       }
 
       if (unreviewedFindings.length > 0) {
-        console.log(
-          "Needs manual review:",
-          unreviewedFindings.join(", "),
-        );
+        console.log("Needs manual review:", unreviewedFindings.join(", "));
       }
 
       console.log("");
     } catch (error) {
-      const message =
-        error instanceof Error ? error.message : String(error);
+      const message = error instanceof Error ? error.message : String(error);
 
       results.push({
         id: testCase.id,
@@ -154,15 +167,14 @@ async function runEvaluation(): Promise<void> {
         unmatched: testCase.expectedIssues,
         unreviewedFindings: [],
         error: message,
+        accepted: [],
       });
 
       console.error(`ERROR: ${message}\n`);
     }
   }
 
-  const successful = results.filter(
-    (result) => result.status !== "error",
-  );
+  const successful = results.filter((result) => result.status !== "error");
 
   const truePositives = successful.reduce(
     (total, result) => total + result.matched.length,
@@ -175,8 +187,7 @@ async function runEvaluation(): Promise<void> {
   );
 
   const unreviewedFindings = successful.reduce(
-    (total, result) =>
-      total + result.unreviewedFindings.length,
+    (total, result) => total + result.unreviewedFindings.length,
     0,
   );
 
@@ -193,9 +204,7 @@ async function runEvaluation(): Promise<void> {
   console.log(`False negatives: ${falseNegatives}`);
   console.log(`Unreviewed findings: ${unreviewedFindings}`);
 
-  console.log(
-    "\nPrecision, false positives and F1 are not calculated yet.",
-  );
+  console.log("\nPrecision, false positives and F1 are not calculated yet.");
   console.log(
     "Unreviewed findings require manual classification before they can be counted as false positives.",
   );
