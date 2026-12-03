@@ -138,7 +138,12 @@ SEVERITY GUIDELINES:
 
 CONFIDENCE:
 
-- Return a confidence score between 0 and 100.
+- Return confidence as a decimal between 0 and 1.
+- 0.90–1.00: Problem directly demonstrated by source code.
+- 0.75–0.89: Strong evidence with minor contextual uncertainty.
+- 0.50–0.74: Some evidence, but important context is missing.
+- Below 0.50: Insufficient evidence; do not report the finding.
+- Never return confidence values above 1.
 - Use high confidence only when the supplied code clearly demonstrates
   the problem.
 - Lower confidence when conclusions depend on incomplete context.

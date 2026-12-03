@@ -97,9 +97,15 @@ SEVERITY CLASSIFICATION:
 
 CONFIDENCE:
 
-Assign confidence from 0 to 100 based on the strength of the evidence.
-Use high confidence only when the vulnerable behavior is clearly
-demonstrated by the supplied source code.
+Assign confidence as a decimal between 0 and 1 based on the strength
+of the evidence.
+
+- 0.90–1.00: Vulnerability directly demonstrated by source code.
+- 0.75–0.89: Strong evidence with minor contextual uncertainty.
+- 0.50–0.74: Some evidence, but important context is missing.
+- Below 0.50: Insufficient evidence; do not report the finding.
+
+Never return confidence values above 1.
 
 REMEDIATION:
 
