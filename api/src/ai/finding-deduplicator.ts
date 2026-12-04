@@ -2,6 +2,7 @@
 import type { AgentResponse } from "./ai.schemas.js";
 import type { EvidenceValidationResult } from "./evidence-validator.js";
 import type { FindingVerificationResult } from "./finding-verifier.js";
+import type { ConfidenceAssessment } from "./confidence-assessor.js";
 
 type Finding = AgentResponse["findings"][number];
 
@@ -9,6 +10,7 @@ export interface DeduplicatedFinding extends Finding {
   detectedBy: string[];
   evidenceValidation?: EvidenceValidationResult;
   findingVerification?: FindingVerificationResult;
+  confidenceAssessment?: ConfidenceAssessment;
 }
 
 const severityRank: Record<Finding["severity"], number> = {

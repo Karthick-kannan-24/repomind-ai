@@ -6,6 +6,7 @@ import type { DeduplicatedFinding } from "../finding-deduplicator.js";
 import type { AgentResponse } from "../ai.schemas.js";
 import { validateFindingEvidence } from "../evidence-validator.js";
 import { verifyFinding } from "../finding-verifier.js";
+import { assessFindingConfidence } from "../confidence-assessor.js";
 
 export type AgentStatus = "completed" | "failed";
 
@@ -102,23 +103,33 @@ export async function runAnalysisAgents(
     (agent) => agent.status === "completed",
   );
 
-  const findings = deduplicateFindings(
-    successfulAgents.map((agent) => ({
-      agent: agent.agent,
-      findings: (agent.result?.findings ?? []).map((finding) => {
-        const evidenceValidation = validateFindingEvidence(
-          finding,
-          input.files,
-        );
+const deduplicatedFindings = deduplicateFindings(
+  successfulAgents.map((agent) => ({
+    agent: agent.agent,
+    findings: agent.result?.findings ?? [],
+  })),
+);
 
-        return {
-          ...finding,
-          evidenceValidation,
-          findingVerification: verifyFinding(evidenceValidation),
-        };
-      }),
-    })),
+const findings = deduplicatedFindings.map((finding) => {
+  const evidenceValidation = validateFindingEvidence(
+    finding,
+    input.files,
   );
+
+  const findingVerification = verifyFinding(evidenceValidation);
+
+  const confidenceAssessment = assessFindingConfidence(
+    finding,
+    evidenceValidation,
+  );
+
+  return {
+    ...finding,
+    evidenceValidation,
+    findingVerification,
+    confidenceAssessment,
+  };
+});
 
   const allRecommendations = successfulAgents.flatMap(
     (agent) => agent.result?.recommendations ?? [],

@@ -109,6 +109,24 @@ describe("Agent Orchestrator Evidence Validation", () => {
       }),
     );
 
+    // Confidence assessment
+    expect(verifiedFinding?.confidenceAssessment).toEqual({
+      originalConfidence: 0.95,
+      evidenceMatch: true,
+      status: "supported",
+      reasons: [
+        "Source evidence matches the repository and AI confidence is at least 0.75.",
+      ],
+    });
+
+    expect(unverifiedFinding?.confidenceAssessment).toEqual(
+      expect.objectContaining({
+        originalConfidence: 0.9,
+        evidenceMatch: false,
+        status: "unsupported",
+      }),
+    );
+
     expect(unverifiedFinding?.findingVerification).toEqual(
       expect.objectContaining({
         status: "unverified",
