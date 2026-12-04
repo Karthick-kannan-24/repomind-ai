@@ -7,8 +7,10 @@ import type { AgentResponse } from "../ai.schemas.js";
 import { validateFindingEvidence } from "../evidence-validator.js";
 import { verifyFinding } from "../finding-verifier.js";
 import { assessFindingConfidence } from "../confidence-assessor.js";
+import { runUiUxAgent } from "./ui-ux-agent.js";
+import { isFrontendFile } from "./frontend-file-filter.js";
 
-export type AgentStatus = "completed" | "failed";
+export type AgentStatus = "completed" | "failed" | "skipped";
 
 export interface AgentExecution {
   agent: string;
@@ -17,6 +19,7 @@ export interface AgentExecution {
   findingsCount: number;
   result?: AgentResponse;
   error?: string;
+  skipReason?: string;
 }
 
 export interface OrchestratorResult {
@@ -80,13 +83,37 @@ export async function runAnalysisAgents(
 
   const agents: AgentExecution[] = [];
 
-  const agentDefinitions = [
+  const agentDefinitions: {
+    name: string;
+    fn: (input: OrchestratorInput) => Promise<AgentResponse>;
+    requiresFrontend?: boolean;
+  }[] = [
     { name: "Security Agent", fn: runSecurityAgent },
     { name: "Architecture Agent", fn: runArchitectureAgent },
     { name: "Code Quality Agent", fn: runQualityAgent },
+    {
+      name: "UI/UX Agent",
+      fn: runUiUxAgent,
+      requiresFrontend: true,
+    },
   ];
 
   for (const agent of agentDefinitions) {
+    if (
+      agent.requiresFrontend &&
+      !input.files.some((file) => isFrontendFile(file.path))
+    ) {
+      agents.push({
+        agent: agent.name,
+        status: "skipped",
+        durationMs: 0,
+        findingsCount: 0,
+        skipReason: "No frontend files available for analysis.",
+      });
+
+      continue;
+    }
+
     const result = await executeAgent(agent.name, agent.fn, input);
 
     agents.push(result);
@@ -103,33 +130,30 @@ export async function runAnalysisAgents(
     (agent) => agent.status === "completed",
   );
 
-const deduplicatedFindings = deduplicateFindings(
-  successfulAgents.map((agent) => ({
-    agent: agent.agent,
-    findings: agent.result?.findings ?? [],
-  })),
-);
-
-const findings = deduplicatedFindings.map((finding) => {
-  const evidenceValidation = validateFindingEvidence(
-    finding,
-    input.files,
+  const deduplicatedFindings = deduplicateFindings(
+    successfulAgents.map((agent) => ({
+      agent: agent.agent,
+      findings: agent.result?.findings ?? [],
+    })),
   );
 
-  const findingVerification = verifyFinding(evidenceValidation);
+  const findings = deduplicatedFindings.map((finding) => {
+    const evidenceValidation = validateFindingEvidence(finding, input.files);
 
-  const confidenceAssessment = assessFindingConfidence(
-    finding,
-    evidenceValidation,
-  );
+    const findingVerification = verifyFinding(evidenceValidation);
 
-  return {
-    ...finding,
-    evidenceValidation,
-    findingVerification,
-    confidenceAssessment,
-  };
-});
+    const confidenceAssessment = assessFindingConfidence(
+      finding,
+      evidenceValidation,
+    );
+
+    return {
+      ...finding,
+      evidenceValidation,
+      findingVerification,
+      confidenceAssessment,
+    };
+  });
 
   const allRecommendations = successfulAgents.flatMap(
     (agent) => agent.result?.recommendations ?? [],
@@ -144,7 +168,7 @@ const findings = deduplicatedFindings.map((finding) => {
     findings: findings,
     recommendations,
     completedAgents: successfulAgents.length,
-    failedAgents: agents.length - successfulAgents.length,
+    failedAgents: agents.filter((agent) => agent.status === "failed").length,
     totalDurationMs: Date.now() - startTime,
   };
 }

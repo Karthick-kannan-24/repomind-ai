@@ -83,12 +83,13 @@ export interface AnalysisFinding {
 
 export interface AgentResult {
   agent: string;
-  status: "completed" | "failed";
+  status: "completed" | "failed" | "skipped";
   durationMs: number;
   findings: AnalysisFinding[];
   summary?: string;
   recommendations?: string[];
   error?: string;
+  skipReason?: string;
 }
 
 export interface SeverityDistribution {

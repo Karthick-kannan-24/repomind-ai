@@ -1,12 +1,17 @@
+
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { runSecurityAgent, runArchitectureAgent, runQualityAgent } = vi.hoisted(
-  () => ({
-    runSecurityAgent: vi.fn(),
-    runArchitectureAgent: vi.fn(),
-    runQualityAgent: vi.fn(),
-  }),
-);
+const {
+  runSecurityAgent,
+  runArchitectureAgent,
+  runQualityAgent,
+  runUiUxAgent,
+} = vi.hoisted(() => ({
+  runSecurityAgent: vi.fn(),
+  runArchitectureAgent: vi.fn(),
+  runQualityAgent: vi.fn(),
+  runUiUxAgent: vi.fn(),
+}));
 
 vi.mock("../agents/security-agent.js", () => ({
   runSecurityAgent,
@@ -20,9 +25,13 @@ vi.mock("../agents/quality-agent.js", () => ({
   runQualityAgent,
 }));
 
+vi.mock("../agents/ui-ux-agent.js", () => ({
+  runUiUxAgent,
+}));
+
 import { runAnalysisAgents } from "../agents/agent-orchestrator.js";
 
-describe("Agent Orchestrator Evidence Validation", () => {
+describe("Agent Orchestrator", () => {
   beforeEach(() => {
     vi.clearAllMocks();
 
@@ -64,6 +73,13 @@ describe("Agent Orchestrator Evidence Validation", () => {
     runQualityAgent.mockResolvedValue({
       agent: "Code Quality Agent",
       summary: "Code quality analysis completed.",
+      findings: [],
+      recommendations: [],
+    });
+
+    runUiUxAgent.mockResolvedValue({
+      agent: "UI/UX Agent",
+      summary: "UI/UX analysis completed.",
       findings: [],
       recommendations: [],
     });
@@ -111,6 +127,12 @@ describe("Agent Orchestrator Evidence Validation", () => {
       }),
     );
 
+    expect(unverifiedFinding?.findingVerification).toEqual(
+      expect.objectContaining({
+        status: "unverified",
+      }),
+    );
+
     // Confidence assessment
     expect(verifiedFinding?.confidenceAssessment).toEqual({
       originalConfidence: 0.95,
@@ -129,22 +151,46 @@ describe("Agent Orchestrator Evidence Validation", () => {
       }),
     );
 
-    expect(unverifiedFinding?.findingVerification).toEqual(
+    // UI/UX agent should be skipped when no frontend files exist.
+    expect(runUiUxAgent).not.toHaveBeenCalled();
+
+    expect(result.agents).toContainEqual(
       expect.objectContaining({
-        status: "unverified",
+        agent: "UI/UX Agent",
+        status: "skipped",
+        skipReason: "No frontend files available for analysis.",
       }),
     );
 
-    expect(verifiedFinding?.findingVerification).toEqual(
+    expect(result.completedAgents).toBe(3);
+    expect(result.failedAgents).toBe(0);
+  });
+
+  it("runs the UI/UX agent when frontend files are available", async () => {
+    const result = await runAnalysisAgents({
+      repositoryName: "test-repository",
+      files: [
+        {
+          path: "src/components/Button.tsx",
+          content: `
+            export function Button() {
+              return <button>Submit</button>;
+            }
+          `,
+        },
+      ],
+    });
+
+    expect(runUiUxAgent).toHaveBeenCalledTimes(1);
+
+    expect(result.agents).toContainEqual(
       expect.objectContaining({
-        status: "needs_review",
+        agent: "UI/UX Agent",
+        status: "completed",
       }),
     );
 
-    expect(unverifiedFinding?.findingVerification).toEqual(
-      expect.objectContaining({
-        status: "unverified",
-      }),
-    );
+    expect(result.completedAgents).toBe(4);
+    expect(result.failedAgents).toBe(0);
   });
 });

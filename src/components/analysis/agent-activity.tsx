@@ -1,5 +1,13 @@
+
 import type { AgentResult } from "@/types/analysis-api";
-import { CheckCircle2, XCircle, Bot, Clock, ShieldAlert } from "lucide-react";
+import {
+  CheckCircle2,
+  XCircle,
+  Bot,
+  Clock,
+  ShieldAlert,
+  SkipForward,
+} from "lucide-react";
 
 interface AgentActivityProps {
   agents: AgentResult[];
@@ -20,8 +28,15 @@ export function AgentActivity({ agents }: AgentActivityProps) {
 
   return (
     <section aria-label="Agent activity" className="space-y-3">
-     {safeAgents.map((agent, index) => {
+      {safeAgents.map((agent, index) => {
         const completed = agent.status === "completed";
+        const skipped = agent.status === "skipped";
+
+        const statusStyle = completed
+          ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-400"
+          : skipped
+            ? "border-[#554B63] bg-[#292330] text-[#A49BAF]"
+            : "border-red-500/20 bg-red-500/10 text-red-400";
 
         return (
           <div
@@ -39,37 +54,51 @@ export function AgentActivity({ agents }: AgentActivityProps) {
                     {agent.agent}
                   </h3>
                   <p className="mt-1 text-xs text-[#80778F]">
-                    {Array.isArray(agent.findings) ? agent.findings.length : 0} findings identified
+                    {Array.isArray(agent.findings)
+                      ? agent.findings.length
+                      : 0}{" "}
+                    findings identified
                   </p>
                 </div>
               </div>
 
               <div className="flex items-center gap-3">
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-medium ${
-                    completed
-                      ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-400"
-                      : "border-red-500/20 bg-red-500/10 text-red-400"
-                  }`}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-medium ${statusStyle}`}
                 >
                   {completed ? (
                     <CheckCircle2 size={12} />
+                  ) : skipped ? (
+                    <SkipForward size={12} />
                   ) : (
                     <XCircle size={12} />
                   )}
-                  {completed ? "Completed" : "Failed"}
+
+                  {completed
+                    ? "Completed"
+                    : skipped
+                      ? "Skipped"
+                      : "Failed"}
                 </span>
 
-                <span className="flex items-center gap-1 text-[11px] text-[#80778F]">
-                  <Clock size={12} />
-                  {(agent.durationMs / 1000).toFixed(1)}s
-                </span>
+                {!skipped && (
+                  <span className="flex items-center gap-1 text-[11px] text-[#80778F]">
+                    <Clock size={12} />
+                    {(agent.durationMs / 1000).toFixed(1)}s
+                  </span>
+                )}
               </div>
             </div>
 
             {agent.summary && (
               <p className="mt-4 text-sm leading-6 text-[#A49BAF]">
                 {agent.summary}
+              </p>
+            )}
+
+            {agent.skipReason && (
+              <p className="mt-4 rounded-lg border border-[#554B63] bg-[#292330]/50 p-3 text-xs leading-5 text-[#A49BAF]">
+                {agent.skipReason}
               </p>
             )}
 
