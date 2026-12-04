@@ -14,7 +14,7 @@ export const findingSchema = z.object({
   confidence: z.number().min(0).max(1),
   category: z.string().min(1),
   filePath: z.string().min(1),
-  evidence: z.string().min(1),
+  evidence: z.string().trim().min(1),
   explanation: z.string().min(1),
   remediation: z.string().min(1),
 });

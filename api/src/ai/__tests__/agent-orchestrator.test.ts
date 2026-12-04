@@ -96,6 +96,8 @@ describe("Agent Orchestrator Evidence Validation", () => {
     // Evidence validation
     expect(verifiedFinding?.evidenceValidation).toEqual({
       status: "verified",
+      startLine: 3,
+      endLine: 3,
     });
 
     expect(unverifiedFinding?.evidenceValidation?.status).toBe(

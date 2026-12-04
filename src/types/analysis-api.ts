@@ -40,6 +40,8 @@ export type EvidenceValidationStatus =
 export interface EvidenceValidationResult {
   status: EvidenceValidationStatus;
   reason?: string;
+  startLine?: number;
+  endLine?: number;
 }
 
 export type FindingVerificationStatus =

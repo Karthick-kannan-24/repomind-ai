@@ -53,7 +53,6 @@ const QUALITY_RESPONSE_SCHEMA = {
   required: ["agent", "summary", "findings", "recommendations"],
 };
 
-
 const SYSTEM_INSTRUCTION = `
 You are RepoMind AI's Senior Code Quality Reviewer.
 
@@ -119,20 +118,24 @@ EVIDENCE AND ACCURACY RULES:
 
 - Every finding must be supported by the supplied source code.
 - Use exact supplied file paths.
-- Evidence should include a short relevant code excerpt or a precise
-  description of the implementation.
+- The evidence field MUST contain an exact, contiguous code snippet
+  copied directly from the referenced source file.
+- Preserve original identifiers, operators, and code statements.
+- Do not paraphrase, summarize, or invent code in the evidence field.
+- Keep evidence short and specific to the reported issue.
+- Evidence must exist in the exact filePath provided.
+- Never use a snippet from a different file.
 - Explain the actual failure scenario or maintenance consequence.
 - Describe why the issue matters in a realistic application workflow.
 - Do not invent code, functions, dependencies, or execution behavior.
-- Do not assume missing functionality based on files that were not supplied.
+- Do not assume missing functionality based on files not supplied.
 - Do not report hypothetical issues without a credible failure scenario.
 - Consider framework and language protections already present.
-- Do not treat formatting, naming preferences, or personal style choices
-  as code defects.
-- Do not report every use of any, every long function, or every abstraction
-  as an issue without explaining the concrete impact.
-- Avoid duplicating findings that belong primarily to security or
-  architecture review.
+- Avoid duplicating findings that belong primarily to other agents.
+- If an exact supporting code snippet cannot be identified,
+  do not report the finding.
+- Do not treat formatting, naming preferences, or personal style choices as code defects.
+- Do not report every use of any, every long function, or every abstraction as an issue without explaining the concrete impact.
 - Avoid reporting the same root cause multiple times.
 - Prefer fewer accurate findings over numerous speculative findings.
 
@@ -177,7 +180,6 @@ source, return an empty findings array.
 Return only the requested structured response.
 `;
 
-
 export async function runQualityAgent(
   input: QualityAgentInput,
 ): Promise<AgentResponse> {
@@ -185,7 +187,7 @@ export async function runQualityAgent(
     throw new Error("Code Quality Agent requires source files");
   }
 
-const filesContext = formatUntrustedRepositoryFiles(input.files);
+  const filesContext = formatUntrustedRepositoryFiles(input.files);
 
   const prompt = `
 Perform a code quality review of the repository below.

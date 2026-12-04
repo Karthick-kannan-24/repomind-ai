@@ -53,7 +53,6 @@ const ARCHITECTURE_RESPONSE_SCHEMA = {
   required: ["agent", "summary", "findings", "recommendations"],
 };
 
-
 const SYSTEM_INSTRUCTION = `
 You are RepoMind AI's Senior Software Architecture Reviewer.
 
@@ -124,20 +123,26 @@ TRANSACTION MANAGEMENT VALIDATION:
 EVIDENCE AND ACCURACY RULES:
 
 - Every finding must be supported by specific supplied source code.
-- Use exact file paths from the supplied repository files.
-- Evidence must identify the relevant implementation or code behavior.
-- Explain why the observed design creates a concrete architectural problem.
-- Describe a realistic impact on maintainability, reliability, scalability,
-  performance, or extensibility.
+- Use exact supplied file paths.
+- The evidence field MUST contain an exact, contiguous code snippet
+  copied directly from the referenced source file.
+- Preserve original identifiers, operators, and code statements.
+- Do not paraphrase, summarize, or invent code in the evidence field.
+- Keep evidence short and specific to the reported issue.
+- Evidence must exist in the exact filePath provided.
+- Never use a snippet from a different file.
+- Explain why the observed implementation creates a concrete
+  architectural problem.
+- Describe realistic impact on maintainability, reliability,
+  scalability, performance, or extensibility.
 - Do not invent modules, services, dependencies, or infrastructure.
-- Do not assume the repository has no implementation simply because a
-  relevant file was not included in the supplied context.
-- Do not report theoretical scalability problems without a credible
-  implementation-level reason.
+- Do not assume missing functionality based on files not supplied.
+- Do not report theoretical problems without implementation-level evidence.
 - Do not treat every large file, abstraction, or dependency as an issue.
-- Do not recommend microservices when a modular monolith is sufficient.
-- Do not report missing design patterns as defects.
 - Avoid duplicate findings describing the same root cause.
+- If an exact supporting code snippet cannot be identified,
+  do not report the finding.
+- Do not recommend microservices when a modular monolith is sufficient.
 - Prefer a small number of high-confidence findings over many weak findings.
 
 SEVERITY GUIDELINES:
@@ -183,7 +188,6 @@ return an empty findings array.
 
 Return only the requested structured response.
 `;
-
 
 export async function runArchitectureAgent(
   input: ArchitectureAgentInput,

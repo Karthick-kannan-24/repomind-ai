@@ -1,4 +1,3 @@
-
 import { describe, expect, it } from "vitest";
 
 import { validateFindingEvidence } from "../evidence-validator.js";
@@ -25,6 +24,89 @@ const files = [
 ];
 
 describe("validateFindingEvidence", () => {
+  it("returns correct line numbers when Unicode characters precede evidence", () => {
+    const result = validateFindingEvidence(
+      {
+        ...finding,
+        filePath: "src/example.ts",
+        evidence: "const value = 1;",
+      },
+      [
+        {
+          path: "src/example.ts",
+          content: 'const message = "🚀";\nconst value = 1;',
+        },
+      ],
+    );
+
+    expect(result.status).toBe("verified");
+    expect(result.startLine).toBe(2);
+    expect(result.endLine).toBe(2);
+  });
+
+  it("returns the correct line numbers for single-line evidence", () => {
+    const result = validateFindingEvidence(
+      {
+        ...finding,
+        evidence: "const value = 1;",
+        filePath: "src/example.ts",
+      },
+      [
+        {
+          path: "src/example.ts",
+          content: "\nconst value = 1;\n",
+        },
+      ],
+    );
+
+    expect(result.status).toBe("verified");
+    expect(result.startLine).toBe(2);
+    expect(result.endLine).toBe(2);
+  });
+
+  it("returns the correct line numbers for multi-line evidence", () => {
+    const result = validateFindingEvidence(
+      {
+        ...finding,
+        evidence: "const query = buildQuery(userId);",
+        filePath: "src/example.ts",
+      },
+      [
+        {
+          path: "src/example.ts",
+          content: "const query =\n  buildQuery(userId);\n",
+        },
+      ],
+    );
+
+    expect(result.status).toBe("verified");
+    expect(result.startLine).toBe(1);
+    expect(result.endLine).toBe(2);
+  });
+  it("rejects empty evidence", () => {
+    const result = validateFindingEvidence(
+      {
+        ...finding,
+        evidence: "",
+      },
+      files,
+    );
+
+    expect(result.status).toBe("evidence_not_found");
+  });
+
+  it("rejects whitespace-only evidence", () => {
+    const result = validateFindingEvidence(
+      {
+        ...finding,
+        evidence: "   \n\t  ",
+      },
+      files,
+    );
+
+    expect(result.status).toBe("evidence_not_found");
+  });
+
   it("verifies exact source evidence", () => {
     const result = validateFindingEvidence(finding, [
       {

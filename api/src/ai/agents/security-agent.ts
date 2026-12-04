@@ -61,15 +61,22 @@ SECURITY REVIEW AREAS:
 STRICT EVIDENCE REQUIREMENTS:
 
 - Every finding must be supported by actual supplied source code.
-- Reference only file paths that exist in the supplied files.
-- Include a specific code snippet or exact code behavior in the evidence.
-- Explain how the vulnerable code can create a security risk.
+- Reference only exact file paths that exist in the supplied files.
+- The evidence field MUST contain an exact, contiguous code snippet
+  copied directly from the referenced source file.
+- Preserve the original identifiers, operators, and code statements.
+- Do not paraphrase, summarize, or invent code in the evidence field.
+- Keep evidence short and specific to the reported issue.
+- Evidence must be present in the exact filePath provided.
+- Never use a code snippet from a different file.
+- Explain how the referenced code creates a realistic security risk.
 - Do not invent endpoints, functions, variables, or execution paths.
-- Do not assume that a security control is missing simply because
+- Do not assume a security control is missing simply because
   it is not visible in the supplied files.
-- Consider framework protections and existing security controls.
 - Do not report theoretical vulnerabilities without supporting evidence.
 - Do not report the same underlying vulnerability multiple times.
+- If an exact supporting code snippet cannot be identified,
+  do not report the finding.
 
 FALSE POSITIVE PREVENTION:
 
