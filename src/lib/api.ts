@@ -67,7 +67,7 @@ export async function analyzeRepository(
 async function authRequest(
   endpoint: string,
   method: "GET" | "POST",
-  body?: { email: string; password: string },
+  body?: Record<string, string>,
 ): Promise<AuthResponse> {
   if (!API_URL) {
     throw new Error("API URL is not configured.");
@@ -106,6 +106,16 @@ export function getCurrentUser() {
 
 export function logoutUser() {
   return authRequest("logout", "POST");
+}
+
+export function changePassword(
+  currentPassword: string,
+  newPassword: string,
+) {
+  return authRequest("change-password", "POST", {
+    currentPassword,
+    newPassword,
+  });
 }
 
 export async function getAnalysisHistory(): Promise<AnalysisHistoryResponse> {

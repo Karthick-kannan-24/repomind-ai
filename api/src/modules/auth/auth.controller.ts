@@ -1,6 +1,10 @@
 import type { Request, Response } from "express";
-import { signupSchema, loginSchema } from "./auth.schema.js";
-import { signupUser, loginUser } from "./auth.service.js";
+import {
+  signupSchema,
+  loginSchema,
+  changePasswordSchema,
+} from "./auth.schema.js";
+import { signupUser, loginUser, changePasswordUser } from "./auth.service.js";
 import { generateToken } from "../../utils/token.js";
 import {
   AUTH_COOKIE_NAME,
@@ -24,7 +28,7 @@ export async function signup(req: Request, res: Response) {
       validation.data.password,
     );
 
-    const token = generateToken(user.id);
+    const token = generateToken(user.id, user.tokenVersion);
     res.cookie(AUTH_COOKIE_NAME, token, authCookieOptions);
 
     return res.status(201).json({
@@ -69,7 +73,7 @@ export async function login(req: Request, res: Response) {
       });
     }
 
-    const token = generateToken(user.id);
+    const token = generateToken(user.id, user.tokenVersion);
     res.cookie(AUTH_COOKIE_NAME, token, authCookieOptions);
 
     return res.status(200).json({
@@ -128,4 +132,63 @@ export function logout(_req: Request, res: Response) {
     success: true,
     message: "Logged out successfully",
   });
+}
+
+export async function changePassword(req: Request, res: Response) {
+  const userId = (req as Request & { userId?: string }).userId;
+
+  if (!userId) {
+    return res.status(401).json({
+      success: false,
+      error: "Authentication required",
+    });
+  }
+
+  const validation = changePasswordSchema.safeParse(req.body);
+
+  if (!validation.success) {
+    return res.status(400).json({
+      success: false,
+      error: validation.error.issues[0]?.message ?? "Invalid input",
+    });
+  }
+
+  try {
+    await changePasswordUser(
+      userId,
+      validation.data.currentPassword,
+      validation.data.newPassword,
+    );
+
+    res.clearCookie(AUTH_COOKIE_NAME, {
+      ...authCookieOptions,
+      maxAge: undefined,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Password changed successfully",
+    });
+  } catch (error) {
+    if (error instanceof Error) {
+      if (error.message === "CURRENT_PASSWORD_INVALID") {
+        return res.status(400).json({
+          success: false,
+          error: "Current password is incorrect",
+        });
+      }
+
+      if (error.message === "USER_NOT_FOUND") {
+        return res.status(404).json({
+          success: false,
+          error: "User not found",
+        });
+      }
+    }
+
+    return res.status(500).json({
+      success: false,
+      error: "Unable to change password",
+    });
+  }
 }

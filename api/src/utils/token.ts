@@ -1,5 +1,10 @@
 import jwt from "jsonwebtoken";
 
+interface AuthTokenPayload {
+  userId: string;
+  tokenVersion: number;
+}
+
 function getJwtSecret(): string {
   const secret = process.env.JWT_SECRET;
 
@@ -10,23 +15,38 @@ function getJwtSecret(): string {
   return secret;
 }
 
-export function generateToken(userId: string): string {
+export function generateToken(
+  userId: string,
+  tokenVersion: number,
+): string {
   return jwt.sign(
-    { sub: userId },
+    {
+      sub: userId,
+      tokenVersion,
+    },
     getJwtSecret(),
     { expiresIn: "1d" },
   );
 }
 
-export function verifyToken(token: string): string | null {
+export function verifyToken(token: string): AuthTokenPayload | null {
   try {
     const decoded = jwt.verify(token, getJwtSecret());
 
-    if (typeof decoded === "string" || typeof decoded.sub !== "string") {
+    if (
+      typeof decoded === "string" ||
+      typeof decoded.sub !== "string" ||
+      typeof decoded.tokenVersion !== "number" ||
+      !Number.isInteger(decoded.tokenVersion) ||
+      decoded.tokenVersion < 0
+    ) {
       return null;
     }
 
-    return decoded.sub;
+    return {
+      userId: decoded.sub,
+      tokenVersion: decoded.tokenVersion,
+    };
   } catch {
     return null;
   }

@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -32,6 +31,7 @@ interface SecurityReport {
   repositoryName: string;
   createdAt: string;
   findings: AnalysisFinding[];
+  repositoryUrl: string;
 }
 
 type SeverityFilter = "all" | FindingSeverity;
@@ -114,9 +114,7 @@ function MetricCard({
         </div>
       </div>
 
-      <p className="mt-4 text-3xl font-semibold text-[#F4F1F8]">
-        {value}
-      </p>
+      <p className="mt-4 text-3xl font-semibold text-[#F4F1F8]">{value}</p>
 
       <p className={`mt-1 text-[11px] ${config.color}`}>
         {config.label} findings
@@ -130,10 +128,12 @@ export default function SecurityPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<SeverityFilter>("all");
+  const [failedReportCount, setFailedReportCount] = useState(0);
 
   const fetchSecurityReports = useCallback(async () => {
     setIsLoading(true);
     setError(null);
+    setFailedReportCount(0);
 
     try {
       const historyResponse = await getAnalysisHistory();
@@ -146,16 +146,16 @@ export default function SecurityPage() {
         eligibleAnalyses.map(async (item) => {
           const response = await getAnalysisById(item.id);
 
-          const securityFindings =
-            response.data.analysis.findings.filter((finding) =>
-              finding.detectedBy.includes("Security Agent"),
-            );
+          const securityFindings = response.data.analysis.findings.filter(
+            (finding) => finding.detectedBy.includes("Security Agent"),
+          );
 
           return {
             id: item.id,
             repositoryName: item.repositoryName,
             createdAt: item.createdAt,
             findings: securityFindings,
+            repositoryUrl: item.repositoryUrl,
           };
         }),
       );
@@ -172,6 +172,9 @@ export default function SecurityPage() {
       }
 
       setReports(successfulReports);
+      setFailedReportCount(
+        results.filter((result) => result.status === "rejected").length,
+      );
     } catch (err) {
       setError(
         err instanceof ApiError
@@ -211,26 +214,23 @@ export default function SecurityPage() {
         findings:
           filter === "all"
             ? report.findings
-            : report.findings.filter(
-                (finding) => finding.severity === filter,
-              ),
+            : report.findings.filter((finding) => finding.severity === filter),
       }))
       .filter((report) => report.findings.length > 0);
   }, [reports, filter]);
 
-  const repositoryCount = reports.filter(
-    (report) => report.findings.length > 0,
-  ).length;
+  const repositoryCount = new Set(
+    reports
+      .filter((report) => report.findings.length > 0)
+      .map((report) => report.repositoryUrl),
+  ).size;
 
   return (
     <div className="min-h-screen bg-[#0B0910] text-[#F4F1F8]">
       <AppSidebar />
 
       <div className="lg:pl-[250px]">
-        <Topbar
-          title="Security Overview"
-          breadcrumb="Workspace / Security"
-        />
+        <Topbar title="Security Overview" breadcrumb="Workspace / Security" />
 
         <main className="mx-auto max-w-[1600px] space-y-8 px-5 pb-28 pt-8 sm:px-8">
           <motion.section
@@ -254,8 +254,8 @@ export default function SecurityPage() {
                 </h1>
 
                 <p className="mt-2 max-w-xl text-sm leading-6 text-[#A49BAF]">
-                  Review vulnerabilities identified by the Security Agent
-                  across your previously analyzed repositories.
+                  Review vulnerabilities identified by the Security Agent across
+                  your latest 20 saved repository analyses.
                 </p>
               </div>
 
@@ -323,9 +323,19 @@ export default function SecurityPage() {
                     <h2 className="text-sm font-medium text-[#EAE3F5]">
                       Security summary
                     </h2>
+
+                    {failedReportCount > 0 && (
+                      <p className="mt-2 text-xs text-amber-400">
+                        Unable to load {failedReportCount} saved{" "}
+                        {failedReportCount === 1 ? "analysis" : "analyses"}.
+                        Some security findings may be missing.
+                      </p>
+                    )}
+
                     <p className="mt-1 text-xs text-[#80778F]">
-                      Findings from {repositoryCount} repositories across{" "}
-                      {reports.length} saved analyses
+                      Findings from {repositoryCount} unique repositories across{" "}
+                      {reports.length} successfully loaded analyses (maximum
+                      20).
                     </p>
                   </div>
 
