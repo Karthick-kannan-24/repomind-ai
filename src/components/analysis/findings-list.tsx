@@ -35,7 +35,7 @@ function getConfidenceAssessmentLabel(status?: string) {
   switch (status) {
     case "supported":
       return {
-        label: "Evidence supported",
+        label: "Evidence matched",
         className: "border-emerald-500/30 bg-emerald-500/10 text-emerald-400",
       };
     case "uncertain":
@@ -103,6 +103,17 @@ export function FindingsList({ findings }: FindingsListProps) {
                   <p className="mt-1 truncate text-xs text-[#80778F]">
                     {finding.filePath}
                   </p>
+
+                  {finding.evidenceValidation?.startLine !== undefined &&
+                    finding.evidenceValidation?.endLine !== undefined && (
+                      <p className="mt-1 text-[11px] text-[#A78BFA]">
+                        Lines {finding.evidenceValidation.startLine}
+                        {finding.evidenceValidation.startLine !==
+                        finding.evidenceValidation.endLine
+                          ? `–${finding.evidenceValidation.endLine}`
+                          : ""}
+                      </p>
+                    )}
                 </div>
               </div>
 
