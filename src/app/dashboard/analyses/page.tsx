@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
 import {
@@ -12,6 +12,8 @@ import {
   GitBranch,
   RefreshCw,
   ShieldAlert,
+  Search,
+  Filter,
 } from "lucide-react";
 
 import { AppSidebar } from "@/components/dashboard/app-sidebar";
@@ -21,7 +23,13 @@ import { ApiError, getAnalysisHistory } from "@/lib/api";
 import type { AnalysisHistoryItem } from "@/types/analysis-api";
 
 function formatDate(date: string) {
-  return new Date(date).toLocaleString("en-IN", {
+  const value = new Date(date);
+
+  if (Number.isNaN(value.getTime())) {
+    return "Unknown date";
+  }
+
+  return value.toLocaleString("en-IN", {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -47,8 +55,7 @@ function StatusBadge({ status }: { status: string }) {
     styles[status as keyof typeof styles] ??
     "border-[#403354] bg-[#241C30] text-[#A49BAF]";
 
-  const label =
-    labels[status as keyof typeof labels] ?? status;
+  const label = labels[status as keyof typeof labels] ?? status;
 
   return (
     <span
@@ -60,6 +67,8 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 export default function AnalysesPage() {
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
   const [analyses, setAnalyses] = useState<AnalysisHistoryItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -87,6 +96,25 @@ export default function AnalysesPage() {
   useEffect(() => {
     void fetchAnalyses();
   }, [fetchAnalyses]);
+
+  const filteredAnalyses = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+
+    return analyses.filter((analysis) => {
+      const matchesSearch =
+        String(analysis.repositoryName ?? "")
+          .toLowerCase()
+          .includes(query) ||
+        String(analysis.repositoryUrl ?? "")
+          .toLowerCase()
+          .includes(query);
+
+      const matchesStatus =
+        statusFilter === "all" || analysis.status === statusFilter;
+
+      return matchesSearch && matchesStatus;
+    });
+  }, [analyses, searchQuery, statusFilter]);
 
   return (
     <div className="min-h-screen bg-[#0B0910] text-[#F4F1F8]">
@@ -185,9 +213,7 @@ export default function AnalysesPage() {
                   <FileSearch size={25} className="text-[#B9A2FF]" />
                 </div>
 
-                <h3 className="mt-5 text-base font-medium">
-                  No analyses yet
-                </h3>
+                <h3 className="mt-5 text-base font-medium">No analyses yet</h3>
 
                 <p className="mt-2 max-w-sm text-sm leading-6 text-[#A49BAF]">
                   Your repository analysis reports will appear here once you
@@ -203,97 +229,152 @@ export default function AnalysesPage() {
                 </Link>
               </div>
             ) : (
-              <div className="overflow-hidden rounded-2xl border border-[#2B2535] bg-[#15121B]">
-                <div className="border-b border-[#2B2535] px-5 py-4">
-                  <p className="text-xs text-[#A49BAF]">
-                    {analyses.length} recent{" "}
-                    {analyses.length === 1 ? "analysis" : "analyses"}
-                  </p>
-                </div>
+              <>
+                {/* Search and filters */}
+                <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_200px]">
+                  <div className="relative">
+                    <Search
+                      size={16}
+                      className="absolute left-3 top-1/2 -translate-y-1/2 text-[#80778F]"
+                    />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(event) => setSearchQuery(event.target.value)}
+                      placeholder="Search repositories..."
+                      aria-label="Search repositories"
+                      className="h-11 w-full rounded-xl border border-[#403354] bg-[#15121B] pl-10 pr-4 text-sm text-[#F4F1F8] outline-none transition placeholder:text-[#716980] focus:border-[#7955D9]"
+                    />
+                  </div>
 
-                <div className="divide-y divide-[#2B2535]">
-                  {analyses.map((analysis, index) => (
-                    <motion.div
-                      key={analysis.id}
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: index * 0.04 }}
-                      className="flex flex-col gap-4 px-5 py-5 transition hover:bg-[#1B1722] sm:flex-row sm:items-center sm:justify-between"
+                  <div className="relative">
+                    <Filter
+                      size={15}
+                      className="absolute left-3 top-1/2 -translate-y-1/2 text-[#80778F]"
+                    />
+                    <select
+                      value={statusFilter}
+                      onChange={(event) => setStatusFilter(event.target.value)}
+                      aria-label="Filter analyses by status"
+                      className="h-11 w-full appearance-none rounded-xl border border-[#403354] bg-[#15121B] pl-9 pr-4 text-sm text-[#F4F1F8] outline-none transition focus:border-[#7955D9]"
                     >
-                      <div className="flex min-w-0 items-start gap-4">
-                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#403354] bg-[#211A2B]">
-                          <GitBranch
-                            size={19}
-                            className="text-[#B9A2FF]"
-                          />
-                        </div>
-
-                        <div className="min-w-0">
-                          <h3 className="truncate text-sm font-medium text-[#F4F1F8]">
-                            {analysis.repositoryName}
-                          </h3>
-
-                          <a
-                            href={analysis.repositoryUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="mt-1 block truncate text-xs text-[#80778F] transition hover:text-[#B9A2FF]"
-                          >
-                            {analysis.repositoryUrl}
-                          </a>
-
-                          <div className="mt-3 flex flex-wrap items-center gap-3">
-                            <StatusBadge status={analysis.status} />
-
-                            <span className="inline-flex items-center gap-1.5 text-[11px] text-[#80778F]">
-                              <Clock size={12} />
-                              {formatDate(analysis.createdAt)}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-between gap-5 sm:justify-end">
-                        <div className="flex items-center gap-5">
-                          <div className="text-center">
-                            <div className="flex items-center justify-center gap-1.5 text-sm font-semibold">
-                              <Activity
-                                size={14}
-                                className="text-[#A78BFA]"
-                              />
-                              {analysis.healthScore ?? "—"}
-                            </div>
-                            <p className="mt-1 text-[10px] text-[#80778F]">
-                              Health score
-                            </p>
-                          </div>
-
-                          <div className="text-center">
-                            <div className="flex items-center justify-center gap-1.5 text-sm font-semibold">
-                              <ShieldAlert
-                                size={14}
-                                className="text-amber-400"
-                              />
-                              {analysis.totalFindings}
-                            </div>
-                            <p className="mt-1 text-[10px] text-[#80778F]">
-                              Findings
-                            </p>
-                          </div>
-                        </div>
-
-                        <Link
-                          href={`/dashboard/analyses/${analysis.id}`}
-                          aria-label={`View analysis for ${analysis.repositoryName}`}
-                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#403354] text-[#B9A2FF] transition hover:bg-[#7955D9] hover:text-white"
-                        >
-                          <ArrowRight size={16} />
-                        </Link>
-                      </div>
-                    </motion.div>
-                  ))}
+                      <option value="all">All statuses</option>
+                      <option value="completed">Completed</option>
+                      <option value="partial">Partial</option>
+                      <option value="failed">Failed</option>
+                    </select>
+                  </div>
                 </div>
-              </div>
+
+                <div className="overflow-hidden rounded-2xl border border-[#2B2535] bg-[#15121B]">
+                  <div className="border-b border-[#2B2535] px-5 py-4">
+                    <p className="text-xs text-[#A49BAF]">
+                      Showing {filteredAnalyses.length} of {analyses.length}{" "}
+                      analyses
+                    </p>
+                  </div>
+
+                  {filteredAnalyses.length === 0 ? (
+                    <div className="flex min-h-[220px] flex-col items-center justify-center px-6 text-center">
+                      <Search size={24} className="text-[#80778F]" />
+                      <h3 className="mt-4 text-sm font-medium text-[#F4F1F8]">
+                        No matching analyses
+                      </h3>
+                      <p className="mt-2 text-xs text-[#A49BAF]">
+                        Try another repository name or change the status filter.
+                      </p>
+                      <button
+                        onClick={() => {
+                          setSearchQuery("");
+                          setStatusFilter("all");
+                        }}
+                        className="mt-4 text-xs font-medium text-[#B9A2FF] hover:text-white"
+                      >
+                        Clear filters
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-[#2B2535]">
+                      {filteredAnalyses.map((analysis, index) => (
+                        <motion.div
+                          key={analysis.id}
+                          initial={{ opacity: 0, y: 8 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ delay: index * 0.04 }}
+                          className="flex flex-col gap-4 px-5 py-5 transition hover:bg-[#1B1722] sm:flex-row sm:items-center sm:justify-between"
+                        >
+                          <div className="flex min-w-0 items-start gap-4">
+                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#403354] bg-[#211A2B]">
+                              <GitBranch size={19} className="text-[#B9A2FF]" />
+                            </div>
+
+                            <div className="min-w-0">
+                              <h3 className="truncate text-sm font-medium text-[#F4F1F8]">
+                                {analysis.repositoryName}
+                              </h3>
+
+                              <a
+                                href={analysis.repositoryUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="mt-1 block truncate text-xs text-[#80778F] transition hover:text-[#B9A2FF]"
+                              >
+                                {analysis.repositoryUrl}
+                              </a>
+
+                              <div className="mt-3 flex flex-wrap items-center gap-3">
+                                <StatusBadge status={analysis.status} />
+                                <span className="inline-flex items-center gap-1.5 text-[11px] text-[#80778F]">
+                                  <Clock size={12} />
+                                  {formatDate(analysis.createdAt)}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-between gap-5 sm:justify-end">
+                            <div className="flex items-center gap-5">
+                              <div className="text-center">
+                                <div className="flex items-center justify-center gap-1.5 text-sm font-semibold">
+                                  <Activity
+                                    size={14}
+                                    className="text-[#A78BFA]"
+                                  />
+                                  {analysis.healthScore ?? "—"}
+                                </div>
+                                <p className="mt-1 text-[10px] text-[#80778F]">
+                                  Health score
+                                </p>
+                              </div>
+
+                              <div className="text-center">
+                                <div className="flex items-center justify-center gap-1.5 text-sm font-semibold">
+                                  <ShieldAlert
+                                    size={14}
+                                    className="text-amber-400"
+                                  />
+                                  {analysis.totalFindings}
+                                </div>
+                                <p className="mt-1 text-[10px] text-[#80778F]">
+                                  Findings
+                                </p>
+                              </div>
+                            </div>
+
+                            <Link
+                              href={`/dashboard/analyses/${analysis.id}`}
+                              aria-label={`View analysis for ${analysis.repositoryName}`}
+                              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#403354] text-[#B9A2FF] transition hover:bg-[#7955D9] hover:text-white"
+                            >
+                              <ArrowRight size={16} />
+                            </Link>
+                          </div>
+                        </motion.div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </>
             )}
           </section>
         </main>

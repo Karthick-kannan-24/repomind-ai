@@ -10,7 +10,7 @@ function getVerificationLabel(status?: string) {
   switch (status) {
     case "verified":
       return {
-        label: "Verified",
+        label: "Evidence validated",
         className: "border-emerald-500/30 bg-emerald-500/10 text-emerald-400",
       };
     case "unverified":
@@ -57,7 +57,13 @@ function getConfidenceAssessmentLabel(status?: string) {
 }
 
 function formatConfidence(confidence: number) {
-  return `${Math.round(confidence * 100)}%`;
+  if (!Number.isFinite(confidence)) {
+    return "N/A";
+  }
+
+  const percentage = Math.min(100, Math.max(0, confidence * 100));
+
+  return `${Math.round(percentage)}%`;
 }
 
 export function FindingsList({ findings }: FindingsListProps) {

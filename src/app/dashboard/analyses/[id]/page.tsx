@@ -44,6 +44,22 @@ const severityColors: Record<FindingSeverity, string> = {
   info: "bg-slate-500",
 };
 
+function formatDate(date: string) {
+  const value = new Date(date);
+
+  if (Number.isNaN(value.getTime())) {
+    return "Unknown date";
+  }
+
+  return value.toLocaleString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 export default function AnalysisDetailPage() {
   const params = useParams<{ id: string }>();
   const analysisId = params.id;
@@ -170,7 +186,7 @@ export default function AnalysisDetailPage() {
                   <div className="mt-6 flex flex-wrap gap-x-6 gap-y-3 border-t border-[#403354] pt-5 text-xs text-[#A49BAF]">
                     <span className="flex items-center gap-2">
                       <Clock size={13} />
-                      {new Date(report.createdAt).toLocaleString("en-IN")}
+                      {formatDate(report.createdAt)}
                     </span>
 
                     <span className="flex items-center gap-2">
@@ -448,9 +464,7 @@ export default function AnalysisDetailPage() {
               {/* Findings */}
               <section>
                 <div className="mb-4">
-                  <h2 className="text-sm font-medium">
-                    Security and code findings
-                  </h2>
+                  <h2 className="text-sm font-medium">Engineering findings</h2>
                   <p className="mt-1 text-xs text-[#80778F]">
                     Review identified issues, supporting evidence, and
                     recommended fixes.

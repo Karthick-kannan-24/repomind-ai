@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { motion } from "motion/react";
 import {
   GitBranch,
@@ -14,6 +14,7 @@ import {
   Code2,
   RefreshCw,
   AlertCircle,
+  Eye,
 } from "lucide-react";
 import Link from "next/link";
 
@@ -27,12 +28,16 @@ import type { AnalysisHistoryItem } from "@/types/analysis-api";
 function formatDate(date: string) {
   const value = new Date(date);
 
-  if (Number.isNaN(value.getTime())) return "Unknown date";
+  if (Number.isNaN(value.getTime())) {
+    return "Unknown date";
+  }
 
-  return value.toLocaleDateString("en-IN", {
-    day: "numeric",
+  return value.toLocaleString("en-IN", {
+    day: "2-digit",
     month: "short",
     year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
   });
 }
 
@@ -52,6 +57,11 @@ const agents = [
     description: "Maintainability",
     icon: Code2,
   },
+  {
+    name: "UI/UX Agent",
+    description: "Interface and accessibility",
+    icon: Eye,
+  },
 ];
 
 export default function DashboardPage() {
@@ -59,10 +69,26 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const loadDashboard = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError("");
+
+      const response = await getAnalysisHistory();
+      setAnalyses(response.data ?? []);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Unable to load dashboard data.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     let active = true;
 
-    async function loadDashboard() {
+    async function load() {
       try {
         setLoading(true);
         setError("");
@@ -77,15 +103,17 @@ export default function DashboardPage() {
           setError(
             err instanceof Error
               ? err.message
-              : "Unable to load dashboard data."
+              : "Unable to load dashboard data.",
           );
         }
       } finally {
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       }
     }
 
-    loadDashboard();
+    load();
 
     return () => {
       active = false;
@@ -95,8 +123,17 @@ export default function DashboardPage() {
   const uniqueRepositories = useMemo(() => {
     const repositories = new Map<string, AnalysisHistoryItem>();
 
-    for (const analysis of analyses) {
-      const key = analysis.repositoryUrl.toLowerCase();
+    const sortedAnalyses = [...analyses].sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    );
+
+    for (const analysis of sortedAnalyses) {
+      const key = analysis.repositoryUrl
+        .trim()
+        .replace(/\/+$/, "")
+        .replace(/\.git$/i, "")
+        .toLowerCase();
 
       if (!repositories.has(key)) {
         repositories.set(key, analysis);
@@ -107,12 +144,12 @@ export default function DashboardPage() {
   }, [analyses]);
 
   const completedCount = analyses.filter(
-    (analysis) => analysis.status === "completed"
+    (analysis) => analysis.status === "completed",
   ).length;
 
   const totalFindings = analyses.reduce(
     (total, analysis) => total + analysis.totalFindings,
-    0
+    0,
   );
 
   const healthScores = analyses
@@ -122,7 +159,7 @@ export default function DashboardPage() {
   const averageHealth = healthScores.length
     ? Math.round(
         healthScores.reduce((total, score) => total + score, 0) /
-          healthScores.length
+          healthScores.length,
       )
     : null;
 
@@ -209,7 +246,7 @@ export default function DashboardPage() {
                       AI intelligence engine
                     </p>
                     <p className="mt-1 text-[10px] text-[#80778F]">
-                      Three specialized agents
+                      Four specialized agents
                     </p>
                   </div>
                   <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#59427D] bg-[#302340]">
@@ -305,7 +342,8 @@ export default function DashboardPage() {
                   </p>
                   <p className="mt-1 text-xs text-[#91899F]">{error}</p>
                   <button
-                    onClick={() => window.location.reload()}
+                    onClick={loadDashboard}
+                    disabled={loading}
                     className="mt-3 inline-flex items-center gap-2 text-xs text-[#B9A2FF] hover:text-white"
                   >
                     <RefreshCw size={12} />
@@ -372,9 +410,7 @@ export default function DashboardPage() {
                       </div>
 
                       <div className="flex items-center gap-5 pl-[52px] sm:pl-0">
-                        <span
-                          className="rounded-md border border-[#403354] bg-[#211B2C] px-2 py-1 text-[10px] capitalize text-[#B9A2FF]"
-                        >
+                        <span className="rounded-md border border-[#403354] bg-[#211B2C] px-2 py-1 text-[10px] capitalize text-[#B9A2FF]">
                           {repository.status}
                         </span>
 
