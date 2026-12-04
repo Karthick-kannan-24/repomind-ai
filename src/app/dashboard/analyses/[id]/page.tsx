@@ -102,10 +102,7 @@ export default function AnalysisDetailPage() {
 
           {isLoading ? (
             <div className="flex min-h-[400px] flex-col items-center justify-center rounded-2xl border border-[#2B2535] bg-[#15121B]">
-              <RefreshCw
-                size={25}
-                className="animate-spin text-[#A78BFA]"
-              />
+              <RefreshCw size={25} className="animate-spin text-[#A78BFA]" />
               <p className="mt-4 text-sm text-[#A49BAF]">
                 Loading analysis report...
               </p>
@@ -215,7 +212,7 @@ export default function AnalysisDetailPage() {
                       },
                       {
                         label: "Average confidence",
-                        value: `${metrics.averageConfidence}%`,
+                        value: `${Math.round(metrics.averageConfidence * 100)}%`,
                         icon: CheckCircle2,
                       },
                     ].map((item) => (
@@ -240,14 +237,47 @@ export default function AnalysisDetailPage() {
                 )}
               </section>
 
+              {/* Finding verification summary */}
+              {metrics && (
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  {[
+                    {
+                      label: "Verified",
+                      value: metrics.verificationDistribution?.verified ?? 0,
+                      color: "text-emerald-400",
+                    },
+                    {
+                      label: "Unverified",
+                      value: metrics.verificationDistribution?.unverified ?? 0,
+                      color: "text-rose-400",
+                    },
+                    {
+                      label: "Needs review",
+                      value: metrics.verificationDistribution?.needsReview ?? 0,
+                      color: "text-amber-400",
+                    },
+                  ].map((item) => (
+                    <div
+                      key={item.label}
+                      className="rounded-xl border border-[#2B2535] bg-[#15121B] p-4"
+                    >
+                      <p className="text-xs text-[#80778F]">{item.label}</p>
+                      <p
+                        className={`mt-2 text-2xl font-semibold ${item.color}`}
+                      >
+                        {item.value}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               {/* Executive summary */}
               {executiveSummary && (
                 <section className="rounded-2xl border border-[#2B2535] bg-[#15121B] p-6">
                   <div className="mb-5 flex items-center gap-2">
                     <Sparkles size={17} className="text-[#B9A2FF]" />
-                    <h2 className="text-sm font-medium">
-                      Executive summary
-                    </h2>
+                    <h2 className="text-sm font-medium">Executive summary</h2>
                   </div>
 
                   <p className="text-sm leading-7 text-[#C5B8D8]">
@@ -310,8 +340,7 @@ export default function AnalysisDetailPage() {
 
                   <div className="space-y-4">
                     {severityLevels.map((severity) => {
-                      const count =
-                        metrics.severityDistribution[severity];
+                      const count = metrics.severityDistribution[severity];
 
                       const percentage =
                         metrics.totalFindings > 0
@@ -381,9 +410,7 @@ export default function AnalysisDetailPage() {
 
               {/* Agent execution */}
               <section>
-                <h2 className="mb-4 text-sm font-medium">
-                  AI agent execution
-                </h2>
+                <h2 className="mb-4 text-sm font-medium">AI agent execution</h2>
                 <AgentActivity agents={analysis.agents} />
               </section>
 

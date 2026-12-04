@@ -32,6 +32,26 @@ export interface ScanResult {
   };
 }
 
+export type EvidenceValidationStatus =
+  | "verified"
+  | "file_not_found"
+  | "evidence_not_found";
+
+export interface EvidenceValidationResult {
+  status: EvidenceValidationStatus;
+  reason?: string;
+}
+
+export type FindingVerificationStatus =
+  | "verified"
+  | "unverified"
+  | "needs_review";
+
+export interface FindingVerificationResult {
+  status: FindingVerificationStatus;
+  reason: string;
+}
+
 export interface AnalysisFinding {
   title: string;
   severity: FindingSeverity;
@@ -42,6 +62,8 @@ export interface AnalysisFinding {
   explanation: string;
   remediation: string;
   detectedBy: string[];
+  evidenceValidation?: EvidenceValidationResult;
+  findingVerification?: FindingVerificationResult;
 }
 
 export interface AgentResult {
@@ -62,12 +84,19 @@ export interface SeverityDistribution {
   info: number;
 }
 
+export interface VerificationDistribution {
+  verified: number;
+  unverified: number;
+  needsReview: number;
+}
+
 export interface AnalysisMetrics {
   totalFindings: number;
   severityDistribution: SeverityDistribution;
   riskScore: number;
   healthScore: number;
   averageConfidence: number;
+  verificationDistribution?: VerificationDistribution;
 }
 
 export interface ExecutiveSummary {
@@ -91,7 +120,7 @@ export interface AnalysisReport {
   metrics: AnalysisMetrics | null;
   executiveSummary: ExecutiveSummary | null;
   summaryError?: string;
-  totalDurationMs: number;  
+  totalDurationMs: number;
 }
 
 export interface AnalysisApiData {
