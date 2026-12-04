@@ -1,11 +1,11 @@
-
 import { runSecurityAgent } from "./security-agent.js";
 import { runArchitectureAgent } from "./architecture-agent.js";
 import { runQualityAgent } from "./quality-agent.js";
-import { deduplicateFindings } from "../finding-deduplicator.js";   
+import { deduplicateFindings } from "../finding-deduplicator.js";
 import type { DeduplicatedFinding } from "../finding-deduplicator.js";
 import type { AgentResponse } from "../ai.schemas.js";
 import { validateFindingEvidence } from "../evidence-validator.js";
+import { verifyFinding } from "../finding-verifier.js";
 
 export type AgentStatus = "completed" | "failed";
 
@@ -77,41 +77,48 @@ export async function runAnalysisAgents(
 ): Promise<OrchestratorResult> {
   const startTime = Date.now();
 
-const agents: AgentExecution[] = [];
+  const agents: AgentExecution[] = [];
 
-const agentDefinitions = [
-  { name: "Security Agent", fn: runSecurityAgent },
-  { name: "Architecture Agent", fn: runArchitectureAgent },
-  { name: "Code Quality Agent", fn: runQualityAgent },
-];
+  const agentDefinitions = [
+    { name: "Security Agent", fn: runSecurityAgent },
+    { name: "Architecture Agent", fn: runArchitectureAgent },
+    { name: "Code Quality Agent", fn: runQualityAgent },
+  ];
 
-for (const agent of agentDefinitions) {
-  const result = await executeAgent(agent.name, agent.fn, input);
+  for (const agent of agentDefinitions) {
+    const result = await executeAgent(agent.name, agent.fn, input);
 
-  agents.push(result);
+    agents.push(result);
 
-  if (result.status === "failed" && isProviderUnavailable(result)) {
-    console.warn(
-      `AI provider unavailable. Skipping remaining agents after ${agent.name}.`,
-    );
-    break;
+    if (result.status === "failed" && isProviderUnavailable(result)) {
+      console.warn(
+        `AI provider unavailable. Skipping remaining agents after ${agent.name}.`,
+      );
+      break;
+    }
   }
-}
 
-  const successfulAgents = agents.filter((agent) => agent.status === "completed");
+  const successfulAgents = agents.filter(
+    (agent) => agent.status === "completed",
+  );
 
- const findings = deduplicateFindings(
-  successfulAgents.map((agent) => ({
-    agent: agent.agent,
-    findings: (agent.result?.findings ?? []).map((finding) => ({
-      ...finding,
-      evidenceValidation: validateFindingEvidence(
-        finding,
-        input.files,
-      ),
+  const findings = deduplicateFindings(
+    successfulAgents.map((agent) => ({
+      agent: agent.agent,
+      findings: (agent.result?.findings ?? []).map((finding) => {
+        const evidenceValidation = validateFindingEvidence(
+          finding,
+          input.files,
+        );
+
+        return {
+          ...finding,
+          evidenceValidation,
+          findingVerification: verifyFinding(evidenceValidation),
+        };
+      }),
     })),
-  })),
-);
+  );
 
   const allRecommendations = successfulAgents.flatMap(
     (agent) => agent.result?.recommendations ?? [],
@@ -123,7 +130,7 @@ for (const agent of agentDefinitions) {
   return {
     repositoryName: input.repositoryName,
     agents,
-    findings: findings,  
+    findings: findings,
     recommendations,
     completedAgents: successfulAgents.length,
     failedAgents: agents.length - successfulAgents.length,

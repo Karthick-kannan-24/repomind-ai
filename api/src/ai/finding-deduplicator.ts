@@ -1,12 +1,14 @@
 
 import type { AgentResponse } from "./ai.schemas.js";
 import type { EvidenceValidationResult } from "./evidence-validator.js";
+import type { FindingVerificationResult } from "./finding-verifier.js";
 
 type Finding = AgentResponse["findings"][number];
 
 export interface DeduplicatedFinding extends Finding {
   detectedBy: string[];
   evidenceValidation?: EvidenceValidationResult;
+  findingVerification?: FindingVerificationResult;
 }
 
 const severityRank: Record<Finding["severity"], number> = {

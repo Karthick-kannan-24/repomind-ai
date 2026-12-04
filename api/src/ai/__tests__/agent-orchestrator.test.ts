@@ -93,12 +93,38 @@ describe("Agent Orchestrator Evidence Validation", () => {
       (finding) => finding.title === "Unsafe HTML rendering",
     );
 
+    // Evidence validation
     expect(verifiedFinding?.evidenceValidation).toEqual({
       status: "verified",
     });
 
     expect(unverifiedFinding?.evidenceValidation?.status).toBe(
       "evidence_not_found",
+    );
+
+    // Finding verification
+    expect(verifiedFinding?.findingVerification).toEqual(
+      expect.objectContaining({
+        status: "needs_review",
+      }),
+    );
+
+    expect(unverifiedFinding?.findingVerification).toEqual(
+      expect.objectContaining({
+        status: "unverified",
+      }),
+    );
+
+    expect(verifiedFinding?.findingVerification).toEqual(
+      expect.objectContaining({
+        status: "needs_review",
+      }),
+    );
+
+    expect(unverifiedFinding?.findingVerification).toEqual(
+      expect.objectContaining({
+        status: "unverified",
+      }),
     );
   });
 });

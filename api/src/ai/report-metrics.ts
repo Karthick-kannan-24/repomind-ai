@@ -14,6 +14,13 @@ export interface ReportMetrics {
   riskScore: number;
   healthScore: number;
   averageConfidence: number;
+  verificationDistribution: VerificationDistribution;
+}
+
+export interface VerificationDistribution {
+  verified: number;
+  unverified: number;
+  needsReview: number;
 }
 
 const riskWeights: Record<keyof SeverityDistribution, number> = {
@@ -35,16 +42,31 @@ export function calculateReportMetrics(
     info: 0,
   };
 
+  const verificationDistribution: VerificationDistribution = {
+    verified: 0,
+    unverified: 0,
+    needsReview: 0,
+  };
+
   let weightedRisk = 0;
   let totalConfidence = 0;
 
   for (const finding of findings) {
     severityDistribution[finding.severity]++;
 
-    weightedRisk +=
-      riskWeights[finding.severity] * finding.confidence;
+    weightedRisk += riskWeights[finding.severity] * finding.confidence;
 
     totalConfidence += finding.confidence;
+
+    const verificationStatus = finding.findingVerification?.status;
+
+    if (verificationStatus === "verified") {
+      verificationDistribution.verified++;
+    } else if (verificationStatus === "unverified") {
+      verificationDistribution.unverified++;
+    } else {
+      verificationDistribution.needsReview++;
+    }
   }
 
   const riskScore = Math.min(100, Math.round(weightedRisk));
@@ -62,5 +84,6 @@ export function calculateReportMetrics(
     riskScore,
     healthScore,
     averageConfidence,
+    verificationDistribution,
   };
 }
