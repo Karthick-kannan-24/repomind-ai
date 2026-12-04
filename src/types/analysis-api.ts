@@ -147,6 +147,8 @@ export interface AnalysisReport {
 }
 
 export interface AnalysisApiData {
+  id: string;
+  createdAt: string;
   repository: AnalysisApiRepository;
   scan: ScanResult;
   analysis: AnalysisReport;

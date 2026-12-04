@@ -48,9 +48,9 @@ export async function analyzeRepository(
   };
 
   signal?.throwIfAborted();
-  
+
   // 6. Persist report for the authenticated user
-  await prisma.analysis.create({
+  const savedAnalysis = await prisma.analysis.create({
     data: {
       userId,
       repositoryName: scanResult.repository.fullName,
@@ -60,7 +60,15 @@ export async function analyzeRepository(
       totalFindings: analysisReport.metrics?.totalFindings ?? 0,
       report: JSON.parse(JSON.stringify(result)) as Prisma.InputJsonValue,
     },
+    select: {
+      id: true,
+      createdAt: true,
+    },
   });
 
-  return result;
+  return {
+    ...result,
+    id: savedAnalysis.id,
+    createdAt: savedAnalysis.createdAt,
+  };
 }

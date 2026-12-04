@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from "react";
@@ -15,6 +14,7 @@ import {
   CheckCircle2,
   Loader2,
   History,
+  Eye,
 } from "lucide-react";
 import Link from "next/link";
 
@@ -28,11 +28,11 @@ export default function RepositoriesPage() {
   const [repositoryUrl, setRepositoryUrl] = useState("");
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
-  const [analysisData, setAnalysisData] = useState<AnalysisApiData | null>(null);
+  const [analysisData, setAnalysisData] = useState<AnalysisApiData | null>(
+    null,
+  );
 
-  async function handleAnalyzeRepository(
-    event: FormEvent<HTMLFormElement>,
-  ) {
+  async function handleAnalyzeRepository(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     setAnalysisError(null);
@@ -170,13 +170,10 @@ export default function RepositoriesPage() {
 
               {isAnalyzing && (
                 <div className="mt-5 flex items-center gap-3 rounded-xl border border-[#403354] bg-[#100D17]/70 p-4">
-                  <Loader2
-                    size={17}
-                    className="animate-spin text-[#B9A2FF]"
-                  />
+                  <Loader2 size={17} className="animate-spin text-[#B9A2FF]" />
                   <p className="text-sm text-[#C5B8D8]">
-                    Scanning repository and running AI agents. This may take
-                    a while...
+                    Scanning repository and running AI agents. This may take a
+                    while...
                   </p>
                 </div>
               )}
@@ -189,7 +186,7 @@ export default function RepositoriesPage() {
               Your AI engineering team
             </h2>
 
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
               {[
                 {
                   icon: ShieldCheck,
@@ -208,6 +205,12 @@ export default function RepositoriesPage() {
                   title: "Code Quality Agent",
                   description:
                     "Evaluates code quality, maintainability, and best practices.",
+                },
+                {
+                  icon: Eye,
+                  title: "UI/UX Agent",
+                  description:
+                    "Evaluates accessibility, responsive design, usability, and interface consistency.",
                 },
               ].map((agent) => (
                 <div
@@ -235,10 +238,7 @@ export default function RepositoriesPage() {
                 <div>
                   <div className="flex items-center gap-2">
                     {analysis?.status === "completed" ? (
-                      <CheckCircle2
-                        size={18}
-                        className="text-emerald-400"
-                      />
+                      <CheckCircle2 size={18} className="text-emerald-400" />
                     ) : (
                       <AlertCircle size={18} className="text-amber-400" />
                     )}
@@ -258,10 +258,10 @@ export default function RepositoriesPage() {
                 </div>
 
                 <Link
-                  href="/dashboard/analyses"
+                  href={`/dashboard/analyses/${analysisData.id}`}
                   className="inline-flex items-center gap-2 text-xs text-[#B9A2FF] hover:text-white"
                 >
-                  View analysis history
+                  View full report
                   <ArrowRight size={14} />
                 </Link>
               </div>
@@ -281,9 +281,7 @@ export default function RepositoriesPage() {
                     <p className="text-2xl font-semibold">
                       {metrics.healthScore}/100
                     </p>
-                    <p className="mt-1 text-xs text-[#91899F]">
-                      Health score
-                    </p>
+                    <p className="mt-1 text-xs text-[#91899F]">Health score</p>
                   </div>
 
                   <div className="rounded-xl border border-[#2B2535] bg-[#100D17] p-4">
@@ -298,8 +296,8 @@ export default function RepositoriesPage() {
                 </div>
               ) : (
                 <p className="mt-5 text-sm text-amber-300">
-                  Metrics are unavailable because the AI agents did not
-                  complete the analysis successfully.
+                  Metrics are unavailable because the AI agents did not complete
+                  the analysis successfully.
                 </p>
               )}
 
