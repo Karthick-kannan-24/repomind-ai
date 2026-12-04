@@ -52,6 +52,18 @@ export interface FindingVerificationResult {
   reason: string;
 }
 
+export type ConfidenceAssessmentStatus =
+  | "supported"
+  | "uncertain"
+  | "unsupported";
+
+export interface ConfidenceAssessment {
+  originalConfidence: number;
+  evidenceMatch: boolean;
+  status: ConfidenceAssessmentStatus;
+  reasons: string[];
+}
+
 export interface AnalysisFinding {
   title: string;
   severity: FindingSeverity;
@@ -64,6 +76,7 @@ export interface AnalysisFinding {
   detectedBy: string[];
   evidenceValidation?: EvidenceValidationResult;
   findingVerification?: FindingVerificationResult;
+  confidenceAssessment?: ConfidenceAssessment;
 }
 
 export interface AgentResult {
@@ -90,13 +103,6 @@ export interface VerificationDistribution {
   needsReview: number;
 }
 
-
-export interface VerificationDistribution {
-  verified: number;
-  unverified: number;
-  needsReview: number;
-}
-
 export interface RiskBreakdown {
   rawRisk: number;
   severityContributions: SeverityDistribution;
@@ -111,15 +117,6 @@ export interface AnalysisMetrics {
   averageConfidence: number;
   verificationDistribution?: VerificationDistribution;
   riskBreakdown?: RiskBreakdown;
-}
-
-export interface AnalysisMetrics {
-  totalFindings: number;
-  severityDistribution: SeverityDistribution;
-  riskScore: number;
-  healthScore: number;
-  averageConfidence: number;
-  verificationDistribution?: VerificationDistribution;
 }
 
 export interface ExecutiveSummary {

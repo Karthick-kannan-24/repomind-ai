@@ -31,6 +31,35 @@ function getVerificationLabel(status?: string) {
   }
 }
 
+function getConfidenceAssessmentLabel(status?: string) {
+  switch (status) {
+    case "supported":
+      return {
+        label: "Evidence supported",
+        className: "border-emerald-500/30 bg-emerald-500/10 text-emerald-400",
+      };
+    case "uncertain":
+      return {
+        label: "Uncertain",
+        className: "border-amber-500/30 bg-amber-500/10 text-amber-400",
+      };
+    case "unsupported":
+      return {
+        label: "Unsupported",
+        className: "border-rose-500/30 bg-rose-500/10 text-rose-400",
+      };
+    default:
+      return {
+        label: "Not assessed",
+        className: "border-[#403354] bg-[#241C30] text-[#A49BAF]",
+      };
+  }
+}
+
+function formatConfidence(confidence: number) {
+  return `${Math.round(confidence * 100)}%`;
+}
+
 export function FindingsList({ findings }: FindingsListProps) {
   const safeFindings = Array.isArray(findings) ? findings : [];
 
@@ -49,6 +78,10 @@ export function FindingsList({ findings }: FindingsListProps) {
       {safeFindings.map((finding, index) => {
         const verification = getVerificationLabel(
           finding.findingVerification?.status,
+        );
+
+        const confidenceAssessment = getConfidenceAssessmentLabel(
+          finding.confidenceAssessment?.status,
         );
 
         return (
@@ -82,8 +115,14 @@ export function FindingsList({ findings }: FindingsListProps) {
                   {verification.label}
                 </span>
 
+                <span
+                  className={`rounded-md border px-2 py-1 text-[10px] font-medium ${confidenceAssessment.className}`}
+                >
+                  {confidenceAssessment.label}
+                </span>
+
                 <span className="text-[11px] text-[#80778F]">
-                  {finding.confidence}% confidence
+                  {formatConfidence(finding.confidence)} confidence
                 </span>
 
                 <ChevronDown
@@ -102,6 +141,42 @@ export function FindingsList({ findings }: FindingsListProps) {
                   <p className="text-xs leading-5 text-[#C5B8D8]">
                     {finding.findingVerification.reason}
                   </p>
+                </div>
+              )}
+
+              {finding.confidenceAssessment && (
+                <div className="rounded-lg border border-[#403354] bg-[#241C30] p-3">
+                  <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[#B9A2FF]">
+                    Confidence assessment
+                  </p>
+
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="text-[#C5B8D8]">
+                      Original AI confidence:{" "}
+                      {formatConfidence(
+                        finding.confidenceAssessment.originalConfidence,
+                      )}
+                    </span>
+
+                    <span className="text-[#80778F]">•</span>
+
+                    <span className="text-[#C5B8D8]">
+                      Evidence match:{" "}
+                      {finding.confidenceAssessment.evidenceMatch
+                        ? "Matched"
+                        : "Not matched"}
+                    </span>
+                  </div>
+
+                  {finding.confidenceAssessment.reasons.length > 0 && (
+                    <ul className="mt-3 list-disc space-y-1 pl-4 text-xs leading-5 text-[#A49BAF]">
+                      {finding.confidenceAssessment.reasons.map(
+                        (reason, index) => (
+                          <li key={index}>{reason}</li>
+                        ),
+                      )}
+                    </ul>
+                  )}
                 </div>
               )}
 
