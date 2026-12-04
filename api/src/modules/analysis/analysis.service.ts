@@ -7,6 +7,7 @@ import { generateAnalysisReport } from "../../ai/analysis-report.js";
 export async function analyzeRepository(
   repositoryUrl: string,
   userId: string,
+  signal?: AbortSignal,
 ) {
   // 1. Parse and validate GitHub repository URL
   const parsed = repositoryUrlSchema.parse({
@@ -16,7 +17,8 @@ export async function analyzeRepository(
   const { owner, repo } = parsed.url;
 
   // 2. Scan the GitHub repository
-  const scanResult = await scanRepository(owner, repo);
+  const scanResult = await scanRepository(owner, repo, signal);
+  signal?.throwIfAborted();
 
   // 3. Extract safe AI context
   const { sourceFiles } = scanResult.context;
@@ -25,6 +27,7 @@ export async function analyzeRepository(
   const analysisReport = await generateAnalysisReport({
     repositoryName: scanResult.repository.fullName,
     files: sourceFiles,
+    signal,
   });
 
   // 5. Build complete analysis response
@@ -44,6 +47,8 @@ export async function analyzeRepository(
     analysis: analysisReport,
   };
 
+  signal?.throwIfAborted();
+  
   // 6. Persist report for the authenticated user
   await prisma.analysis.create({
     data: {

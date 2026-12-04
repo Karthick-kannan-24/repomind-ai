@@ -9,6 +9,7 @@ export interface SecurityAgentInput {
     path: string;
     content: string;
   }>;
+  signal?: AbortSignal;
 }
 
 
@@ -212,6 +213,7 @@ Return the requested JSON structure.
     temperature: 0.1,
     maxOutputTokens: 8192,
     responseSchema: SECURITY_RESPONSE_SCHEMA,
+    signal: input.signal,
   });
 
   console.log("🔍 Gemini raw response:\n", rawResponse);

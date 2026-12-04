@@ -11,23 +11,23 @@ const ANALYSIS_TIMEOUT_MS = 120_000;
 
 function withTimeout<T>(
   promise: Promise<T>,
-  timeoutMs: number
+  timeoutMs: number,
+  onTimeout: (error: Error) => void,
 ): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      reject(new Error("AnalysisTimeout"));
-    }, timeoutMs);
+  let timer: ReturnType<typeof setTimeout>;
 
-    promise.then(
-      (value) => {
-        clearTimeout(timer);
-        resolve(value);
-      },
-      (error) => {
-        clearTimeout(timer);
-        reject(error);
-      }
-    );
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      const error = new Error("Repository analysis timed out");
+      error.name = "TimeoutError";
+
+      onTimeout(error);
+      reject(error);
+    }, timeoutMs);
+  });
+
+  return Promise.race([promise, timeoutPromise]).finally(() => {
+    clearTimeout(timer);
   });
 }
 
@@ -96,7 +96,7 @@ function getSafeErrorResponse(error: unknown) {
 
 export async function analyzeRepositoryController(
   req: AuthenticatedRequest,
-  res: Response
+  res: Response,
 ): Promise<void> {
   const validation = analysisRequestSchema.safeParse(req.body);
 
@@ -112,7 +112,7 @@ export async function analyzeRepositoryController(
     return;
   }
 
-    // Check authentication before consuming a concurrency slot.
+  // Check authentication before consuming a concurrency slot.
   if (!req.userId) {
     res.status(401).json({
       success: false,
@@ -131,11 +131,24 @@ export async function analyzeRepositoryController(
 
   activeAnalyses++;
 
+  const abortController = new AbortController();
+
+  const onResponseClose = () => {
+    if (!res.writableEnded) {
+      const error = new Error("Client disconnected");
+      error.name = "AbortError";
+      abortController.abort(error);
+    }
+  };
+
+  res.on("close", onResponseClose);
+
   console.log("[Analysis] Request received:", validation.data.repositoryUrl);
-  
+
   const analysisPromise = analyzeRepository(
     validation.data.repositoryUrl,
-    req.userId
+    req.userId,
+    abortController.signal,
   );
 
   // Release the concurrency slot only when the actual analysis finishes.
@@ -145,14 +158,15 @@ export async function analyzeRepositoryController(
     },
     () => {
       activeAnalyses--;
-    }
+    },
   );
 
   try {
     console.log("[Analysis] Starting repository analysis...");
     const result = await withTimeout(
       analysisPromise,
-      ANALYSIS_TIMEOUT_MS
+      ANALYSIS_TIMEOUT_MS,
+      (error) => abortController.abort(error),
     );
 
     res.status(200).json({
@@ -163,6 +177,10 @@ export async function analyzeRepositoryController(
   } catch (error) {
     console.error("Analysis controller error:", error);
 
+    if (res.destroyed || res.writableEnded) {
+      return;
+    }
+
     const safeError = getSafeErrorResponse(error);
 
     if (!res.headersSent) {
@@ -171,6 +189,8 @@ export async function analyzeRepositoryController(
         message: safeError.message,
       });
     }
+  } finally {
+    res.removeListener("close", onResponseClose);
   }
 }
 
@@ -263,7 +283,7 @@ export async function getAnalysisByIdController(
       data: {
         id: analysis.id,
         createdAt: analysis.createdAt,
-        ...analysis.report as object,
+        ...(analysis.report as object),
       },
     });
   } catch (error) {

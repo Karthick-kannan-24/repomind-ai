@@ -1,4 +1,3 @@
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const {
@@ -192,5 +191,83 @@ describe("Agent Orchestrator", () => {
 
     expect(result.completedAgents).toBe(4);
     expect(result.failedAgents).toBe(0);
+  });
+
+  it("marks remaining agents as skipped when the AI provider is unavailable", async () => {
+    runSecurityAgent.mockRejectedValueOnce(
+      new Error("503 Service Unavailable"),
+    );
+
+    const result = await runAnalysisAgents({
+      repositoryName: "test-repository",
+      files: [
+        {
+          path: "src/components/Button.tsx",
+          content:
+            "export function Button() { return <button>Submit</button>; }",
+        },
+      ],
+    });
+
+    expect(result.agents).toHaveLength(4);
+
+    expect(result.agents[0]).toEqual(
+      expect.objectContaining({
+        agent: "Security Agent",
+        status: "failed",
+      }),
+    );
+
+    expect(result.agents.slice(1)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          agent: "Architecture Agent",
+          status: "skipped",
+        }),
+        expect.objectContaining({
+          agent: "Code Quality Agent",
+          status: "skipped",
+        }),
+        expect.objectContaining({
+          agent: "UI/UX Agent",
+          status: "skipped",
+        }),
+      ]),
+    );
+
+    expect(result.completedAgents).toBe(0);
+    expect(result.failedAgents).toBe(1);
+
+    expect(runArchitectureAgent).not.toHaveBeenCalled();
+    expect(runQualityAgent).not.toHaveBeenCalled();
+    expect(runUiUxAgent).not.toHaveBeenCalled();
+  });
+
+  it("stops subsequent agents when the analysis is cancelled", async () => {
+    const controller = new AbortController();
+    const abortReason = new Error("Analysis cancelled");
+
+    runSecurityAgent.mockImplementationOnce(async () => {
+      controller.abort(abortReason);
+      throw abortReason;
+    });
+
+    await expect(
+      runAnalysisAgents({
+        repositoryName: "test-repository",
+        files: [
+          {
+            path: "src/components/Button.tsx",
+            content: "export function Button() { return <button />; }",
+          },
+        ],
+        signal: controller.signal,
+      }),
+    ).rejects.toBe(abortReason);
+
+    expect(runSecurityAgent).toHaveBeenCalledTimes(1);
+    expect(runArchitectureAgent).not.toHaveBeenCalled();
+    expect(runQualityAgent).not.toHaveBeenCalled();
+    expect(runUiUxAgent).not.toHaveBeenCalled();
   });
 });

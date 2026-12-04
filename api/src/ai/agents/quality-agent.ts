@@ -9,6 +9,7 @@ export interface QualityAgentInput {
     path: string;
     content: string;
   }>;
+  signal?: AbortSignal;
 }
 
 const QUALITY_RESPONSE_SCHEMA = {
@@ -223,6 +224,7 @@ Return actionable recommendations.
     temperature: 0.2,
     maxOutputTokens: 8192,
     responseSchema: QUALITY_RESPONSE_SCHEMA,
+    signal: input.signal,
   });
 
   const parsed = parseAIResponse(rawResponse);

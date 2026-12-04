@@ -1,4 +1,3 @@
-
 import { Octokit } from "@octokit/rest";
 
 const octokit = new Octokit({
@@ -8,12 +7,18 @@ const octokit = new Octokit({
 
 export async function getRepository(
   owner: string,
-  repo: string
+  repo: string,
+  signal?: AbortSignal,
 ) {
+  signal?.throwIfAborted();
+
   const { data } = await octokit.rest.repos.get({
     owner,
     repo,
+    ...(signal ? { request: { signal } } : {}),
   });
+
+  signal?.throwIfAborted();
 
   return {
     id: data.id,

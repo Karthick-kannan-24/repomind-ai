@@ -10,6 +10,7 @@ export interface UiUxAgentInput {
     path: string;
     content: string;
   }>;
+  signal?: AbortSignal;
 }
 
 const UI_UX_RESPONSE_SCHEMA = {
@@ -180,6 +181,7 @@ export async function runUiUxAgent(
     temperature: 0.2,
     maxOutputTokens: 8192,
     responseSchema: UI_UX_RESPONSE_SCHEMA,
+    signal: input.signal,
   });
 
   const parsedResponse = parseAIResponse(rawResponse);

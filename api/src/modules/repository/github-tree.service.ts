@@ -1,4 +1,3 @@
-
 import { Octokit } from "@octokit/rest";
 
 const octokit = new Octokit({
@@ -22,14 +21,20 @@ export interface RepositoryTreeResult {
 export async function getRepositoryTree(
   owner: string,
   repo: string,
-  defaultBranch: string
+  defaultBranch: string,
+  signal?: AbortSignal,
 ): Promise<RepositoryTreeResult> {
+  signal?.throwIfAborted();
+
   // 1. Resolve default branch to commit SHA
   const { data: branchData } = await octokit.rest.repos.getBranch({
     owner,
     repo,
     branch: defaultBranch,
+    ...(signal ? { request: { signal } } : {}),
   });
+
+  signal?.throwIfAborted();
 
   const commitSha = branchData.commit.sha;
 
@@ -39,7 +44,10 @@ export async function getRepositoryTree(
     repo,
     tree_sha: commitSha,
     recursive: "true",
+    ...(signal ? { request: { signal } } : {}),
   });
+
+  signal?.throwIfAborted();
 
   // 3. Convert GitHub tree entries into our file format
   const files: RepositoryFile[] = treeData.tree
@@ -47,7 +55,7 @@ export async function getRepositoryTree(
       (item) =>
         item.type === "blob" &&
         typeof item.path === "string" &&
-        typeof item.sha === "string"
+        typeof item.sha === "string",
     )
     .map((item) => ({
       path: item.path!,
@@ -56,7 +64,6 @@ export async function getRepositoryTree(
       url: item.url ?? "",
     }));
 
-  // 4. Return files and truncation status
   return {
     files,
     truncated: treeData.truncated ?? false,

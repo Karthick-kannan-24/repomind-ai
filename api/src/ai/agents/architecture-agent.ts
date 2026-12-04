@@ -9,6 +9,7 @@ export interface ArchitectureAgentInput {
     path: string;
     content: string;
   }>;
+  signal?: AbortSignal;
 }
 
 const ARCHITECTURE_RESPONSE_SCHEMA = {
@@ -225,6 +226,7 @@ Do not invent files, technologies, or implementation details.
     temperature: 0.2,
     maxOutputTokens: 8192,
     responseSchema: ARCHITECTURE_RESPONSE_SCHEMA,
+    signal: input.signal,
   });
 
   const parsed = parseAIResponse(rawResponse);

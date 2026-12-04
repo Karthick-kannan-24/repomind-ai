@@ -16,6 +16,7 @@ interface ExecutiveSummaryInput {
   repositoryName: string;
   metrics: ReportMetrics;
   findings: DeduplicatedFinding[];
+  signal?: AbortSignal
 }
 
 export async function generateExecutiveSummary(
@@ -62,6 +63,7 @@ Return ONLY valid JSON with exactly this structure:
     prompt,
     temperature: 0.2,
     maxOutputTokens: 2500,
+    signal: input.signal,
   });
 
   // Remove Markdown code fences if the model adds them.

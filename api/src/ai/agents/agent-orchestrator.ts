@@ -35,6 +35,7 @@ export interface OrchestratorResult {
 export interface OrchestratorInput {
   repositoryName: string;
   files: { path: string; content: string }[];
+  signal?: AbortSignal;
 }
 
 async function executeAgent(
@@ -55,7 +56,19 @@ async function executeAgent(
       result,
     };
   } catch (error) {
+    if (input.signal?.aborted) {
+      throw (
+        input.signal.reason ??
+        new DOMException("Analysis aborted", "AbortError")
+      );
+    }
+
+    if (error instanceof Error && error.name === "AbortError") {
+      throw error;
+    }
+
     console.error(`[${agentName}] Failed:`, error);
+
     return {
       agent: agentName,
       status: "failed",
@@ -99,6 +112,8 @@ export async function runAnalysisAgents(
   ];
 
   for (const agent of agentDefinitions) {
+    // Stop immediately if the analysis was cancelled.
+    input.signal?.throwIfAborted();
     if (
       agent.requiresFrontend &&
       !input.files.some((file) => isFrontendFile(file.path))
@@ -122,6 +137,21 @@ export async function runAnalysisAgents(
       console.warn(
         `AI provider unavailable. Skipping remaining agents after ${agent.name}.`,
       );
+
+      const remainingAgents = agentDefinitions.slice(
+        agentDefinitions.indexOf(agent) + 1,
+      );
+
+      for (const remainingAgent of remainingAgents) {
+        agents.push({
+          agent: remainingAgent.name,
+          status: "skipped",
+          durationMs: 0,
+          findingsCount: 0,
+          skipReason: `Skipped because the AI provider became unavailable after ${agent.name}.`,
+        });
+      }
+
       break;
     }
   }

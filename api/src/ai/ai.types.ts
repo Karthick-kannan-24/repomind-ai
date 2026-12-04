@@ -4,6 +4,7 @@ export interface AIRequest {
   temperature?: number;
   maxOutputTokens?: number;
   responseSchema?: Record<string, unknown>;
+  signal?: AbortSignal;
 }
 
 export interface AIProvider {

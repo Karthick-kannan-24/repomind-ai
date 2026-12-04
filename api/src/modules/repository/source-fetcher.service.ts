@@ -1,4 +1,3 @@
-
 import { Octokit } from "@octokit/rest";
 import type { RepositoryFile } from "./github-tree.service.js";
 
@@ -23,22 +22,31 @@ async function fetchFile(
   owner: string,
   repo: string,
   file: RepositoryFile,
-  commitSha: string
+  commitSha: string,
+  signal?: AbortSignal,
 ): Promise<SourceFile | null> {
+  signal?.throwIfAborted();
+
   if (file.size > MAX_FILE_BYTES) {
     return null;
   }
 
+  const requestSignal = signal
+    ? AbortSignal.any([signal, AbortSignal.timeout(15_000)])
+    : AbortSignal.timeout(15_000);
+
   try {
     const { data } = await octokit.rest.repos.getContent({
-        owner,
-        repo,
-        path: file.path,
-        ref: commitSha,
-        request: {
-            signal: AbortSignal.timeout(15_000),
-        },
+      owner,
+      repo,
+      path: file.path,
+      ref: commitSha,
+      request: {
+        signal: requestSignal,
+      },
     });
+
+    signal?.throwIfAborted();
 
     if (Array.isArray(data) || data.type !== "file") {
       return null;
@@ -50,7 +58,6 @@ async function fetchFile(
 
     const content = Buffer.from(data.content, "base64").toString("utf8");
 
-    // Skip binary or unexpectedly large decoded files
     if (
       content.includes("\u0000") ||
       Buffer.byteLength(content, "utf8") > MAX_FILE_BYTES
@@ -65,6 +72,10 @@ async function fetchFile(
       sha: file.sha,
     };
   } catch (error) {
+    if (signal?.aborted) {
+      throw signal.reason ?? new DOMException("Analysis aborted", "AbortError");
+    }
+
     console.warn(`Unable to fetch ${file.path}:`, error);
     return null;
   }
@@ -74,7 +85,8 @@ export async function fetchSourceFiles(
   owner: string,
   repo: string,
   files: RepositoryFile[],
-  commitSha: string
+  commitSha: string,
+  signal?: AbortSignal,
 ): Promise<SourceFile[]> {
   const selectedFiles = files.slice(0, MAX_FILES);
   const fetchedFiles: SourceFile[] = [];
@@ -82,13 +94,15 @@ export async function fetchSourceFiles(
   let totalBytes = 0;
 
   for (let i = 0; i < selectedFiles.length; i += CONCURRENCY) {
+    signal?.throwIfAborted();
+
     const batch = selectedFiles.slice(i, i + CONCURRENCY);
 
     const results = await Promise.all(
-      batch.map((file) =>
-        fetchFile(owner, repo, file, commitSha)
-      )
+      batch.map((file) => fetchFile(owner, repo, file, commitSha, signal)),
     );
+
+    signal?.throwIfAborted();
 
     for (const result of results) {
       if (!result) continue;

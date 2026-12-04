@@ -1,4 +1,3 @@
-
 import { getRepository } from "./github.service.js";
 import { getRepositoryTree } from "./github-tree.service.js";
 import { shouldIncludeFile } from "./utils/file-filter.js";
@@ -11,50 +10,50 @@ const MAX_SELECTED_FILES = 300;
 
 export async function scanRepository(
   owner: string,
-  repo: string
+  repo: string,
+  signal?: AbortSignal,
 ) {
   // 1. Fetch repository metadata
-  const metadata = await getRepository(owner, repo);
+  const metadata = await getRepository(owner, repo, signal);
+  signal?.throwIfAborted();
 
   // 2. Fetch repository tree
   const treeResult = await getRepositoryTree(
     owner,
     repo,
-    metadata.defaultBranch
+    metadata.defaultBranch,
+    signal,
   );
+
+  signal?.throwIfAborted();
 
   const allFiles = treeResult.files;
 
   // 3. Filter files
   const filteredFiles = allFiles.filter((file) =>
-    shouldIncludeFile(file.path, file.size)
+    shouldIncludeFile(file.path, file.size),
   );
 
   // 4. Prioritize files
   const prioritizedFiles = filteredFiles.sort(
-    (a, b) =>
-      getFilePriority(b.path) - getFilePriority(a.path)
+    (a, b) => getFilePriority(b.path) - getFilePriority(a.path),
   );
 
   // 5. Limit metadata selection
-  const selectedFiles = prioritizedFiles.slice(
-    0,
-    MAX_SELECTED_FILES
-  );
+  const selectedFiles = prioritizedFiles.slice(0, MAX_SELECTED_FILES);
 
   // 6. Fetch actual source code (maximum 50 files)
   const sourceFiles = await fetchSourceFiles(
     owner,
     repo,
     selectedFiles,
-    treeResult.commitSha
+    treeResult.commitSha,
+    signal,
   );
+  signal?.throwIfAborted();
 
   // 7. Detect technologies
-  const techStack = detectTechStack(
-    sourceFiles,
-    metadata.language
-  );
+  const techStack = detectTechStack(sourceFiles, metadata.language);
 
   // 8. Build safe, size-limited AI context
   const context = buildRepositoryContext(
@@ -66,7 +65,7 @@ export async function scanRepository(
       url: metadata.url,
     },
     techStack,
-    sourceFiles
+    sourceFiles,
   );
 
   // 9. Return scan results
@@ -93,9 +92,7 @@ export async function scanRepository(
       size: file.size,
       sha: file.sha,
       priority: getFilePriority(file.path),
-      fetched: sourceFiles.some(
-        (source) => source.path === file.path
-      ),
+      fetched: sourceFiles.some((source) => source.path === file.path),
     })),
 
     // Internal source context for upcoming AI analysis

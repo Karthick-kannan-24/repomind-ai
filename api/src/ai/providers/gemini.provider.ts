@@ -21,6 +21,12 @@ const ai = new GoogleGenAI({
 
 const model = process.env.GEMINI_MODEL || "gemini-3.6-flash";
 
+function throwIfAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) {
+    throw signal.reason ?? new DOMException("Request aborted", "AbortError");
+  }
+}
+
 function isRetryableError(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error);
 
@@ -41,12 +47,40 @@ function isQuotaError(error: unknown): boolean {
   );
 }
 
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+function delay(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(
+        signal.reason ?? new DOMException("Request aborted", "AbortError"),
+      );
+      return;
+    }
+
+    const cleanup = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+    };
+
+    const onAbort = () => {
+      cleanup();
+      reject(
+        signal?.reason ?? new DOMException("Request aborted", "AbortError"),
+      );
+    };
+
+    const timer = setTimeout(() => {
+      cleanup();
+      resolve();
+    }, ms);
+
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
 }
 
 export class GeminiProvider implements AIProvider {
   async generate(request: AIRequest): Promise<string> {
+    throwIfAborted(request.signal);
+
     for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
       try {
         const response = await ai.models.generateContent({
@@ -56,6 +90,9 @@ export class GeminiProvider implements AIProvider {
             systemInstruction: request.systemInstruction,
             temperature: request.temperature ?? 0.2,
             maxOutputTokens: request.maxOutputTokens ?? 4096,
+            ...(request.signal
+              ? { abortSignal: request.signal }
+              : {}),
             ...(request.responseSchema
               ? {
                   responseMimeType: "application/json",
@@ -65,6 +102,8 @@ export class GeminiProvider implements AIProvider {
           },
         });
 
+        throwIfAborted(request.signal);
+
         const text = response.text;
 
         if (!text) {
@@ -73,6 +112,8 @@ export class GeminiProvider implements AIProvider {
 
         return text;
       } catch (error) {
+        throwIfAborted(request.signal);
+
         if (isQuotaError(error)) {
           throw new Error(
             "Gemini free-tier quota exceeded. Please wait and try again later.",
@@ -90,7 +131,7 @@ export class GeminiProvider implements AIProvider {
           `Gemini temporarily unavailable. Retrying (${attempt + 1}/${MAX_RETRIES})...`,
         );
 
-        await delay(RETRY_DELAY_MS);
+        await delay(RETRY_DELAY_MS, request.signal);
       }
     }
 

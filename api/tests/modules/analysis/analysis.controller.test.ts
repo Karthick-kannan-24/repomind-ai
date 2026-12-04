@@ -1,7 +1,7 @@
-
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { Response } from "express";
 import type { AuthenticatedRequest } from "../../../src/middleware/auth.js";
+import { EventEmitter } from "node:events";
 
 const { analyzeRepositoryMock } = vi.hoisted(() => ({
   analyzeRepositoryMock: vi.fn(),
@@ -14,13 +14,23 @@ vi.mock("../../../src/modules/analysis/analysis.service.js", () => ({
 import { analyzeRepositoryController } from "../../../src/modules/analysis/analysis.controller.js";
 
 function createMockResponse() {
+  const emitter = new EventEmitter();
   const status = vi.fn().mockReturnThis();
   const json = vi.fn().mockReturnThis();
 
-  return {
-    res: { status, json, headersSent: false } as unknown as Response,
+  const res = Object.assign(emitter, {
     status,
     json,
+    headersSent: false,
+    writableEnded: false,
+    destroyed: false,
+  });
+
+  return {
+    res: res as unknown as Response,
+    status,
+    json,
+    emitter,
   };
 }
 
@@ -54,44 +64,58 @@ describe("Analysis Controller", () => {
     expect(analyzeRepositoryMock).not.toHaveBeenCalled();
   });
 
-  it("should hide internal error details from the client", async () => {
-    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+  it("should abort analysis when the client disconnects", async () => {
+    let capturedSignal: AbortSignal | undefined;
 
-    analyzeRepositoryMock.mockRejectedValue(
-      new Error("Database password leaked: secret123"),
+    analyzeRepositoryMock.mockImplementation(
+      (_url: string, _userId: string, signal: AbortSignal) => {
+        capturedSignal = signal;
+
+        return new Promise((_, reject) => {
+          signal.addEventListener("abort", () => reject(signal.reason), {
+            once: true,
+          });
+        });
+      },
     );
 
     const mock = createMockResponse();
 
-    await analyzeRepositoryController(
+    const requestPromise = analyzeRepositoryController(
       createAuthenticatedRequest(),
       mock.res,
     );
 
-    expect(mock.status).toHaveBeenCalledWith(500);
+    await Promise.resolve();
 
-    const responseBody = mock.json.mock.calls[0][0];
+    (mock.res as unknown as { destroyed: boolean }).destroyed = true;
+    mock.emitter.emit("close");
 
-    expect(responseBody.message).toBe(
-      "An unexpected error occurred during analysis.",
-    );
+    await requestPromise;
 
-    expect(JSON.stringify(responseBody)).not.toContain("secret123");
-
-    errorSpy.mockRestore();
+    expect(capturedSignal).toBeDefined();
+    expect(capturedSignal?.aborted).toBe(true);
+    expect(mock.status).not.toHaveBeenCalled();
+    expect(mock.json).not.toHaveBeenCalled();
   });
 
-  it("should return 504 when analysis exceeds the timeout", async () => {
+  it("should abort analysis when it exceeds the timeout", async () => {
     vi.useFakeTimers();
 
-    let resolveAnalysis!: (value: unknown) => void;
+    let capturedSignal: AbortSignal | undefined;
 
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 
-    analyzeRepositoryMock.mockReturnValue(
-      new Promise((resolve) => {
-        resolveAnalysis = resolve;
-      }),
+    analyzeRepositoryMock.mockImplementation(
+      (_url: string, _userId: string, signal: AbortSignal) => {
+        capturedSignal = signal;
+
+        return new Promise((_, reject) => {
+          signal.addEventListener("abort", () => reject(signal.reason), {
+            once: true,
+          });
+        });
+      },
     );
 
     const mock = createMockResponse();
@@ -106,13 +130,39 @@ describe("Analysis Controller", () => {
       await requestPromise;
 
       expect(mock.status).toHaveBeenCalledWith(504);
+      expect(capturedSignal).toBeDefined();
+      expect(capturedSignal?.aborted).toBe(true);
+      expect(capturedSignal?.reason).toMatchObject({
+        name: "TimeoutError",
+      });
     } finally {
-      resolveAnalysis({ success: true });
-      await Promise.resolve();
-
       errorSpy.mockRestore();
       vi.useRealTimers();
     }
+  });
+
+  it("should hide internal error details from the client", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    analyzeRepositoryMock.mockRejectedValue(
+      new Error("Database password leaked: secret123"),
+    );
+
+    const mock = createMockResponse();
+
+    await analyzeRepositoryController(createAuthenticatedRequest(), mock.res);
+
+    expect(mock.status).toHaveBeenCalledWith(500);
+
+    const responseBody = mock.json.mock.calls[0][0];
+
+    expect(responseBody.message).toBe(
+      "An unexpected error occurred during analysis.",
+    );
+
+    expect(JSON.stringify(responseBody)).not.toContain("secret123");
+
+    errorSpy.mockRestore();
   });
 
   it("should reject the third concurrent analysis request", async () => {
@@ -140,10 +190,7 @@ describe("Analysis Controller", () => {
 
     await Promise.resolve();
 
-    await analyzeRepositoryController(
-      createAuthenticatedRequest(),
-      third.res,
-    );
+    await analyzeRepositoryController(createAuthenticatedRequest(), third.res);
 
     expect(third.status).toHaveBeenCalledWith(429);
     expect(analyzeRepositoryMock).toHaveBeenCalledTimes(2);

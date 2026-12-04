@@ -1,4 +1,3 @@
-
 import { runAnalysisAgents } from "./agents/agent-orchestrator.js";
 import { calculateReportMetrics } from "./report-metrics.js";
 import { generateExecutiveSummary } from "./executive-summary.js";
@@ -61,8 +60,20 @@ export async function generateAnalysisReport(
         repositoryName: input.repositoryName,
         metrics,
         findings: orchestratorResult.findings,
+        signal: input.signal,
       });
     } catch (error) {
+      if (input.signal?.aborted) {
+        throw (
+          input.signal.reason ??
+          new DOMException("Analysis aborted", "AbortError")
+        );
+      }
+
+      if (error instanceof Error && error.name === "AbortError") {
+        throw error;
+      }
+
       summaryError =
         error instanceof Error
           ? error.message
