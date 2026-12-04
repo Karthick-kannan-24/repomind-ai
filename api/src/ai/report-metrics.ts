@@ -1,3 +1,4 @@
+
 import type { DeduplicatedFinding } from "./finding-deduplicator.js";
 
 export interface SeverityDistribution {
@@ -8,6 +9,18 @@ export interface SeverityDistribution {
   info: number;
 }
 
+export interface VerificationDistribution {
+  verified: number;
+  unverified: number;
+  needsReview: number;
+}
+
+export interface RiskBreakdown {
+  rawRisk: number;
+  severityContributions: SeverityDistribution;
+  wasCapped: boolean;
+}
+
 export interface ReportMetrics {
   totalFindings: number;
   severityDistribution: SeverityDistribution;
@@ -15,12 +28,7 @@ export interface ReportMetrics {
   healthScore: number;
   averageConfidence: number;
   verificationDistribution: VerificationDistribution;
-}
-
-export interface VerificationDistribution {
-  verified: number;
-  unverified: number;
-  needsReview: number;
+  riskBreakdown: RiskBreakdown;
 }
 
 const riskWeights: Record<keyof SeverityDistribution, number> = {
@@ -42,6 +50,14 @@ export function calculateReportMetrics(
     info: 0,
   };
 
+  const severityContributions: SeverityDistribution = {
+    critical: 0,
+    high: 0,
+    medium: 0,
+    low: 0,
+    info: 0,
+  };
+
   const verificationDistribution: VerificationDistribution = {
     verified: 0,
     unverified: 0,
@@ -52,9 +68,14 @@ export function calculateReportMetrics(
   let totalConfidence = 0;
 
   for (const finding of findings) {
-    severityDistribution[finding.severity]++;
+    const severity = finding.severity;
 
-    weightedRisk += riskWeights[finding.severity] * finding.confidence;
+    severityDistribution[severity]++;
+
+    const contribution = riskWeights[severity] * finding.confidence;
+
+    weightedRisk += contribution;
+    severityContributions[severity] += contribution;
 
     totalConfidence += finding.confidence;
 
@@ -69,8 +90,10 @@ export function calculateReportMetrics(
     }
   }
 
-  const riskScore = Math.min(100, Math.round(weightedRisk));
+  const rawRisk = Math.round(weightedRisk * 100) / 100;
+  const wasCapped = rawRisk > 100;
 
+  const riskScore = Math.min(100, Math.round(weightedRisk));
   const healthScore = Math.max(0, 100 - riskScore);
 
   const averageConfidence =
@@ -85,5 +108,16 @@ export function calculateReportMetrics(
     healthScore,
     averageConfidence,
     verificationDistribution,
+    riskBreakdown: {
+      rawRisk,
+      severityContributions: {
+        critical: Math.round(severityContributions.critical * 100) / 100,
+        high: Math.round(severityContributions.high * 100) / 100,
+        medium: Math.round(severityContributions.medium * 100) / 100,
+        low: Math.round(severityContributions.low * 100) / 100,
+        info: Math.round(severityContributions.info * 100) / 100,
+      },
+      wasCapped,
+    },
   };
 }

@@ -4,21 +4,25 @@ import { calculateReportMetrics } from "../report-metrics.js";
 import type { DeduplicatedFinding } from "../finding-deduplicator.js";
 
 function createFinding(
-  status?: "verified" | "unverified" | "needs_review",
+  options: {
+    status?: "verified" | "unverified" | "needs_review";
+    severity?: "critical" | "high" | "medium" | "low" | "info";
+    confidence?: number;
+  } = {},
 ): DeduplicatedFinding {
   return {
     title: "Test finding",
     category: "Security",
-    severity: "high",
+    severity: options.severity ?? "high",
     filePath: "src/test.ts",
     evidence: "Test evidence",
     explanation: "Test explanation",
     remediation: "Test remediation",
-    confidence: 1,
+    confidence: options.confidence ?? 1,
     detectedBy: ["Security Agent"],
-    ...(status && {
+    ...(options.status && {
       findingVerification: {
-        status,
+        status: options.status,
         reason: "Test verification",
       },
     }),
@@ -28,9 +32,9 @@ function createFinding(
 describe("calculateReportMetrics", () => {
   it("counts all verification statuses correctly", () => {
     const metrics = calculateReportMetrics([
-      createFinding("verified"),
-      createFinding("unverified"),
-      createFinding("needs_review"),
+      createFinding({ status: "verified" }),
+      createFinding({ status: "unverified" }),
+      createFinding({ status: "needs_review" }),
     ]);
 
     expect(metrics.verificationDistribution).toEqual({
@@ -52,8 +56,8 @@ describe("calculateReportMetrics", () => {
 
   it("preserves existing risk and health calculations", () => {
     const metrics = calculateReportMetrics([
-      createFinding("verified"),
-      { ...createFinding("needs_review"), severity: "critical", confidence: 1 },
+      createFinding({ status: "verified" }),
+      createFinding({ severity: "critical", confidence: 1 }),
     ]);
 
     expect(metrics.riskScore).toBe(50);
@@ -68,5 +72,41 @@ describe("calculateReportMetrics", () => {
       unverified: 0,
       needsReview: 0,
     });
+  });
+
+  it("calculates severity contributions using finding confidence", () => {
+    const metrics = calculateReportMetrics([
+      createFinding({ severity: "high", confidence: 0.9 }),
+      createFinding({ severity: "medium", confidence: 0.8 }),
+    ]);
+
+    expect(metrics.riskBreakdown).toEqual({
+      rawRisk: 26,
+      severityContributions: {
+        critical: 0,
+        high: 18,
+        medium: 8,
+        low: 0,
+        info: 0,
+      },
+      wasCapped: false,
+    });
+
+    expect(metrics.riskScore).toBe(26);
+    expect(metrics.healthScore).toBe(74);
+  });
+
+  it("indicates when the risk score reaches the 100-point cap", () => {
+    const metrics = calculateReportMetrics([
+      createFinding({ severity: "critical" }),
+      createFinding({ severity: "critical" }),
+      createFinding({ severity: "critical" }),
+      createFinding({ severity: "critical" }),
+    ]);
+
+    expect(metrics.riskBreakdown.rawRisk).toBe(120);
+    expect(metrics.riskBreakdown.wasCapped).toBe(true);
+    expect(metrics.riskScore).toBe(100);
+    expect(metrics.healthScore).toBe(0);
   });
 });

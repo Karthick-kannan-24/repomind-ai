@@ -237,6 +237,82 @@ export default function AnalysisDetailPage() {
                 )}
               </section>
 
+              {/* Risk contribution breakdown */}
+              {metrics?.riskBreakdown && (
+                <section className="rounded-2xl border border-[#2B2535] bg-[#15121B] p-6">
+                  <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+                    <div>
+                      <h2 className="text-sm font-medium text-[#EAE3F5]">
+                        Risk score breakdown
+                      </h2>
+                      <p className="mt-1 text-xs text-[#80778F]">
+                        How finding severity and AI confidence contribute to
+                        repository risk.
+                      </p>
+                    </div>
+
+                    <div className="rounded-lg border border-[#403354] bg-[#211A2B] px-3 py-2">
+                      <p className="text-[10px] text-[#80778F]">Raw risk</p>
+                      <p className="mt-1 text-lg font-semibold tabular-nums">
+                        {metrics.riskBreakdown.rawRisk.toFixed(2)}
+                        <span className="text-xs font-normal text-[#80778F]">
+                          {" "}
+                          / 100
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-6 space-y-4">
+                    {severityLevels.map((severity) => {
+                      const contribution =
+                        metrics.riskBreakdown!.severityContributions[severity];
+
+                      const percentage = Math.min(
+                        100,
+                        (contribution /
+                          Math.max(metrics.riskBreakdown!.rawRisk, 1)) *
+                          100,
+                      );
+
+                      return (
+                        <div key={severity}>
+                          <div className="mb-2 flex items-center justify-between">
+                            <SeverityBadge severity={severity} />
+                            <span className="text-xs font-medium tabular-nums text-[#C5B8D8]">
+                              {contribution.toFixed(2)} points
+                            </span>
+                          </div>
+
+                          <div className="h-2 overflow-hidden rounded-full bg-[#2B2535]">
+                            <div
+                              className={`h-full rounded-full ${severityColors[severity]}`}
+                              style={{ width: `${percentage}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="mt-5 rounded-xl border border-[#403354] bg-[#211A2B] p-4">
+                    <p className="text-xs leading-6 text-[#B9B0C5]">
+                      Each finding contributes its severity weight multiplied by
+                      its confidence. Unverified findings are included in the
+                      risk calculation so that missing evidence does not make
+                      the repository appear safer.
+                    </p>
+
+                    {metrics.riskBreakdown.wasCapped && (
+                      <p className="mt-3 text-xs font-medium text-amber-400">
+                        Risk score reached the 100-point maximum. Raw risk is
+                        shown above.
+                      </p>
+                    )}
+                  </div>
+                </section>
+              )}
+
               {/* Finding verification summary */}
               {metrics && (
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">

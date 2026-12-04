@@ -90,6 +90,29 @@ export interface VerificationDistribution {
   needsReview: number;
 }
 
+
+export interface VerificationDistribution {
+  verified: number;
+  unverified: number;
+  needsReview: number;
+}
+
+export interface RiskBreakdown {
+  rawRisk: number;
+  severityContributions: SeverityDistribution;
+  wasCapped: boolean;
+}
+
+export interface AnalysisMetrics {
+  totalFindings: number;
+  severityDistribution: SeverityDistribution;
+  riskScore: number;
+  healthScore: number;
+  averageConfidence: number;
+  verificationDistribution?: VerificationDistribution;
+  riskBreakdown?: RiskBreakdown;
+}
+
 export interface AnalysisMetrics {
   totalFindings: number;
   severityDistribution: SeverityDistribution;
