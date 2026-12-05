@@ -1,9 +1,12 @@
-import type { AnalysisApiResponse,
+import type {
+  AnalysisApiResponse,
   AnalysisHistoryResponse,
   AnalysisDetailResponse,
+  AnalysisJobCreateResponse,
+  AnalysisJobsResponse,
+  AnalysisJobResponse,
+  SecurityOverviewResponse,
 } from "@/types/analysis-api";
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
 export interface AuthUser {
   id: string;
@@ -26,7 +29,7 @@ interface ApiErrorResponse {
 export class ApiError extends Error {
   constructor(
     message: string,
-    public status: number
+    public status: number,
   ) {
     super(message);
     this.name = "ApiError";
@@ -34,21 +37,16 @@ export class ApiError extends Error {
 }
 
 export async function analyzeRepository(
-  repositoryUrl: string
-): Promise<AnalysisApiResponse> {
-  if (!API_URL) {
-    throw new Error("API URL is not configured.");
-  }
-
-  const response = await fetch(`${API_URL}/api/analysis/analyze`, {
-  method: "POST",
-  headers: {
-    "Content-Type": "application/json",
-  },
-  credentials: "include",
-  body: JSON.stringify({ repositoryUrl }),
-  signal: AbortSignal.timeout(130_000),
-});
+  repositoryUrl: string,
+): Promise<AnalysisJobCreateResponse> {
+  const response = await fetch("/api/analysis/analyze", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    credentials: "include",
+    body: JSON.stringify({ repositoryUrl }),
+  });
 
   const result = await response.json().catch(() => null);
 
@@ -56,12 +54,12 @@ export async function analyzeRepository(
     const errorData = result as ApiErrorResponse | null;
 
     throw new ApiError(
-      errorData?.message ?? "Repository analysis failed.",
-      response.status
+      errorData?.message ?? "Failed to queue repository analysis.",
+      response.status,
     );
   }
 
-  return result as AnalysisApiResponse;
+  return result as AnalysisJobCreateResponse;
 }
 
 async function authRequest(
@@ -69,11 +67,7 @@ async function authRequest(
   method: "GET" | "POST",
   body?: Record<string, string>,
 ): Promise<AuthResponse> {
-  if (!API_URL) {
-    throw new Error("API URL is not configured.");
-  }
-
-  const response = await fetch(`${API_URL}/api/auth/${endpoint}`, {
+  const response = await fetch(`/api/auth/${endpoint}`, {
     method,
     headers: body ? { "Content-Type": "application/json" } : undefined,
     credentials: "include",
@@ -108,10 +102,7 @@ export function logoutUser() {
   return authRequest("logout", "POST");
 }
 
-export function changePassword(
-  currentPassword: string,
-  newPassword: string,
-) {
+export function changePassword(currentPassword: string, newPassword: string) {
   return authRequest("change-password", "POST", {
     currentPassword,
     newPassword,
@@ -119,11 +110,7 @@ export function changePassword(
 }
 
 export async function getAnalysisHistory(): Promise<AnalysisHistoryResponse> {
-  if (!API_URL) {
-    throw new Error("API URL is not configured.");
-  }
-
-  const response = await fetch(`${API_URL}/api/analysis`, {
+  const response = await fetch("/api/analysis", {
     method: "GET",
     credentials: "include",
     cache: "no-store",
@@ -141,15 +128,30 @@ export async function getAnalysisHistory(): Promise<AnalysisHistoryResponse> {
   return result as AnalysisHistoryResponse;
 }
 
+export async function getSecurityOverview(): Promise<SecurityOverviewResponse> {
+  const response = await fetch("/api/analysis/security", {
+    method: "GET",
+    credentials: "include",
+    cache: "no-store",
+  });
+
+  const result = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    throw new ApiError(
+      result?.message ?? "Failed to retrieve security overview.",
+      response.status,
+    );
+  }
+
+  return result as SecurityOverviewResponse;
+}
+
 export async function getAnalysisById(
   id: string,
 ): Promise<AnalysisDetailResponse> {
-  if (!API_URL) {
-    throw new Error("API URL is not configured.");
-  }
-
   const response = await fetch(
-    `${API_URL}/api/analysis/${encodeURIComponent(id)}`,
+    `/api/analysis/${encodeURIComponent(id)}`,
     {
       method: "GET",
       credentials: "include",
@@ -167,4 +169,47 @@ export async function getAnalysisById(
   }
 
   return result as AnalysisDetailResponse;
+}
+
+export async function getAnalysisJobs(): Promise<AnalysisJobsResponse> {
+  const response = await fetch("/api/analysis/jobs", {
+    method: "GET",
+    credentials: "include",
+    cache: "no-store",
+  });
+
+  const result = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    throw new ApiError(
+      result?.message ?? "Failed to retrieve analysis jobs.",
+      response.status,
+    );
+  }
+
+  return result as AnalysisJobsResponse;
+}
+
+export async function getAnalysisJob(
+  id: string,
+): Promise<AnalysisJobResponse> {
+  const response = await fetch(
+    `/api/analysis/jobs/${encodeURIComponent(id)}`,
+    {
+      method: "GET",
+      credentials: "include",
+      cache: "no-store",
+    },
+  );
+
+  const result = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    throw new ApiError(
+      result?.message ?? "Failed to retrieve analysis job.",
+      response.status,
+    );
+  }
+
+  return result as AnalysisJobResponse;
 }

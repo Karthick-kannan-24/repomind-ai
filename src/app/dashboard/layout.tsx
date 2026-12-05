@@ -1,5 +1,8 @@
+
 import type { ReactNode } from "react";
+
 import { AuthGuard } from "@/components/auth/auth-guard";
+import { AnalysisJobsProvider } from "@/components/analysis/analysis-jobs-provider";
 
 export default function DashboardLayout({
   children,
@@ -8,7 +11,9 @@ export default function DashboardLayout({
 }) {
   return (
     <AuthGuard>
-      <section>{children}</section>
+      <AnalysisJobsProvider>
+        <section>{children}</section>
+      </AnalysisJobsProvider>
     </AuthGuard>
   );
 }

@@ -167,7 +167,7 @@ export default function AnalysesPage() {
                   Previous analyses
                 </h2>
                 <p className="mt-1 text-xs text-[#80778F]">
-                  Your latest repository analysis reports
+                  Your 20 most recent repository analysis reports
                 </p>
               </div>
 
@@ -269,8 +269,7 @@ export default function AnalysesPage() {
                 <div className="overflow-hidden rounded-2xl border border-[#2B2535] bg-[#15121B]">
                   <div className="border-b border-[#2B2535] px-5 py-4">
                     <p className="text-xs text-[#A49BAF]">
-                      Showing {filteredAnalyses.length} of {analyses.length}{" "}
-                      analyses
+                      Showing {filteredAnalyses.length} of {analyses.length} reports (latest 20)
                     </p>
                   </div>
 

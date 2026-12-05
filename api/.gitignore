@@ -8,3 +8,4 @@ dist
 .claude/
 .windsurf/
 src/ai/evaluation/latest-report.json
+!.env.example

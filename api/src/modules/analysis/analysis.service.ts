@@ -1,36 +1,49 @@
+
 import { Prisma } from "../../generated/prisma/client.js";
 import { prisma } from "../../config/database.js";
 import { scanRepository } from "../repository/repository.service.js";
 import { repositoryUrlSchema } from "../repository/repository.schema.js";
 import { generateAnalysisReport } from "../../ai/analysis-report.js";
 
+interface AnalyzeRepositoryOptions {
+  jobId: string;
+  signal?: AbortSignal;
+}
+
 export async function analyzeRepository(
   repositoryUrl: string,
   userId: string,
-  signal?: AbortSignal,
+  options: AnalyzeRepositoryOptions,
 ) {
-  // 1. Parse and validate GitHub repository URL
+  const { jobId, signal } = options;
+
+  // 1. Validate repository URL
   const parsed = repositoryUrlSchema.parse({
     url: repositoryUrl,
   });
 
   const { owner, repo } = parsed.url;
 
-  // 2. Scan the GitHub repository
+  await updateJobProgress(jobId, 5, "Scanning repository");
+
+  // 2. Scan GitHub repository
   const scanResult = await scanRepository(owner, repo, signal);
   signal?.throwIfAborted();
 
-  // 3. Extract safe AI context
   const { sourceFiles } = scanResult.context;
 
-  // 4. Run AI analysis
+  await updateJobProgress(jobId, 20, "Repository scan completed");
+
+  // 3. Run AI agents
   const analysisReport = await generateAnalysisReport({
     repositoryName: scanResult.repository.fullName,
     files: sourceFiles,
     signal,
+    onProgress: async (progress, currentStep) => {
+      await updateJobProgress(jobId, progress, currentStep);
+    },
   });
 
-  // 5. Build complete analysis response
   const result = {
     repository: {
       name: scanResult.repository.name,
@@ -49,21 +62,43 @@ export async function analyzeRepository(
 
   signal?.throwIfAborted();
 
-  // 6. Persist report for the authenticated user
-  const savedAnalysis = await prisma.analysis.create({
-    data: {
-      userId,
-      repositoryName: scanResult.repository.fullName,
-      repositoryUrl: scanResult.repository.url,
-      status: analysisReport.status,
-      healthScore: analysisReport.metrics?.healthScore ?? null,
-      totalFindings: analysisReport.metrics?.totalFindings ?? 0,
-      report: JSON.parse(JSON.stringify(result)) as Prisma.InputJsonValue,
-    },
-    select: {
-      id: true,
-      createdAt: true,
-    },
+  await updateJobProgress(jobId, 92, "Saving analysis report");
+
+  // 4. Persist report and link it to the job atomically
+  const savedAnalysis = await prisma.$transaction(async (tx) => {
+    const analysis = await tx.analysis.create({
+      data: {
+        userId,
+        repositoryName: scanResult.repository.fullName,
+        repositoryUrl: scanResult.repository.url,
+        status: analysisReport.status,
+        healthScore: analysisReport.metrics?.healthScore ?? null,
+        totalFindings: analysisReport.metrics?.totalFindings ?? 0,
+        report: JSON.parse(JSON.stringify(result)) as Prisma.InputJsonValue,
+        job: {
+          connect: { id: jobId },
+        },
+      },
+      select: {
+        id: true,
+        createdAt: true,
+      },
+    });
+
+    await tx.analysisJob.update({
+      where: { id: jobId },
+      data: {
+        analysisId: analysis.id,
+        repositoryName: scanResult.repository.fullName,
+        status: "COMPLETED",
+        progress: 100,
+        currentStep: "Analysis completed",
+        errorMessage: null,
+        completedAt: new Date(),
+      },
+    });
+
+    return analysis;
   });
 
   return {
@@ -71,4 +106,18 @@ export async function analyzeRepository(
     id: savedAnalysis.id,
     createdAt: savedAnalysis.createdAt,
   };
+}
+
+async function updateJobProgress(
+  jobId: string,
+  progress: number,
+  currentStep: string,
+) {
+  await prisma.analysisJob.update({
+    where: { id: jobId },
+    data: {
+      progress,
+      currentStep,
+    },
+  });
 }

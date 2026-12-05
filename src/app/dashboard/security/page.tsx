@@ -18,21 +18,13 @@ import { AppSidebar } from "@/components/dashboard/app-sidebar";
 import { Topbar } from "@/components/dashboard/topbar";
 import { MobileNav } from "@/components/dashboard/mobile-nav";
 import { FindingsList } from "@/components/analysis/findings-list";
-import { ApiError, getAnalysisHistory, getAnalysisById } from "@/lib/api";
+import { ApiError, getSecurityOverview } from "@/lib/api";
 
 import type {
   AnalysisFinding,
-  AnalysisHistoryItem,
+  SecurityOverviewReport,
 } from "@/types/analysis-api";
 import type { FindingSeverity } from "@/types/finding";
-
-interface SecurityReport {
-  id: string;
-  repositoryName: string;
-  createdAt: string;
-  findings: AnalysisFinding[];
-  repositoryUrl: string;
-}
 
 type SeverityFilter = "all" | FindingSeverity;
 
@@ -84,7 +76,13 @@ const severityConfig = {
 };
 
 function formatDate(date: string) {
-  return new Date(date).toLocaleString("en-IN", {
+  const parsedDate = new Date(date);
+
+  if (Number.isNaN(parsedDate.getTime())) {
+    return "Date unavailable";
+  }
+
+  return parsedDate.toLocaleString("en-IN", {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -124,69 +122,30 @@ function MetricCard({
 }
 
 export default function SecurityPage() {
-  const [reports, setReports] = useState<SecurityReport[]>([]);
+  const [reports, setReports] = useState<SecurityOverviewReport[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<SeverityFilter>("all");
-  const [failedReportCount, setFailedReportCount] = useState(0);
 
-  const fetchSecurityReports = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    setFailedReportCount(0);
+const fetchSecurityReports = useCallback(async () => {
+  setIsLoading(true);
+  setError(null);
 
-    try {
-      const historyResponse = await getAnalysisHistory();
-
-      const eligibleAnalyses = historyResponse.data.filter(
-        (item: AnalysisHistoryItem) => item.status !== "failed",
-      );
-
-      const results = await Promise.allSettled(
-        eligibleAnalyses.map(async (item) => {
-          const response = await getAnalysisById(item.id);
-
-          const securityFindings = response.data.analysis.findings.filter(
-            (finding) => finding.detectedBy.includes("Security Agent"),
-          );
-
-          return {
-            id: item.id,
-            repositoryName: item.repositoryName,
-            createdAt: item.createdAt,
-            findings: securityFindings,
-            repositoryUrl: item.repositoryUrl,
-          };
-        }),
-      );
-
-      const successfulReports = results
-        .filter(
-          (result): result is PromiseFulfilledResult<SecurityReport> =>
-            result.status === "fulfilled",
-        )
-        .map((result) => result.value);
-
-      if (eligibleAnalyses.length > 0 && successfulReports.length === 0) {
-        throw new Error("Unable to retrieve your saved security reports.");
-      }
-
-      setReports(successfulReports);
-      setFailedReportCount(
-        results.filter((result) => result.status === "rejected").length,
-      );
-    } catch (err) {
-      setError(
-        err instanceof ApiError
+  try {
+    const response = await getSecurityOverview();
+    setReports(response.data);
+  } catch (err) {
+    setError(
+      err instanceof ApiError
+        ? err.message
+        : err instanceof Error
           ? err.message
-          : err instanceof Error
-            ? err.message
-            : "Failed to load security reports.",
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+          : "Failed to load security reports.",
+    );
+  } finally {
+    setIsLoading(false);
+  }
+}, []);
 
   useEffect(() => {
     void fetchSecurityReports();
@@ -323,20 +282,6 @@ export default function SecurityPage() {
                     <h2 className="text-sm font-medium text-[#EAE3F5]">
                       Security summary
                     </h2>
-
-                    {failedReportCount > 0 && (
-                      <p className="mt-2 text-xs text-amber-400">
-                        Unable to load {failedReportCount} saved{" "}
-                        {failedReportCount === 1 ? "analysis" : "analyses"}.
-                        Some security findings may be missing.
-                      </p>
-                    )}
-
-                    <p className="mt-1 text-xs text-[#80778F]">
-                      Findings from {repositoryCount} unique repositories across{" "}
-                      {reports.length} successfully loaded analyses (maximum
-                      20).
-                    </p>
                   </div>
 
                   <button

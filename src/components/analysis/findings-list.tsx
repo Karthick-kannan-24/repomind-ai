@@ -185,9 +185,9 @@ export function FindingsList({ findings }: FindingsListProps) {
                     </span>
                   </div>
 
-                  {finding.confidenceAssessment.reasons.length > 0 && (
+                  {(finding.confidenceAssessment.reasons ?? []).length > 0 && (
                     <ul className="mt-3 list-disc space-y-1 pl-4 text-xs leading-5 text-[#A49BAF]">
-                      {finding.confidenceAssessment.reasons.map(
+                      {(finding.confidenceAssessment.reasons ?? []).map(
                         (reason, index) => (
                           <li key={index}>{reason}</li>
                         ),

@@ -16,7 +16,7 @@ describe("UI/UX Agent", () => {
     vi.clearAllMocks();
   });
 
-  it("analyzes frontend files and returns valid findings", async () => {
+  it("analyzes web interface files and returns valid findings", async () => {
     generateAI.mockResolvedValue(
       JSON.stringify({
         agent: "UI/UX Agent",
@@ -64,7 +64,7 @@ describe("UI/UX Agent", () => {
     expect(result.recommendations).toHaveLength(1);
   });
 
-  it("removes findings referencing unavailable frontend files", async () => {
+  it("removes findings referencing unavailable interface files", async () => {
     generateAI.mockResolvedValue(
       JSON.stringify({
         agent: "UI/UX Agent",
@@ -111,7 +111,43 @@ describe("UI/UX Agent", () => {
     );
   });
 
-  it("rejects input when no frontend files are available", async () => {
+  it("analyzes Telegram bot files", async () => {
+    generateAI.mockResolvedValue(
+      JSON.stringify({
+        agent: "UI/UX Agent",
+        summary: "Telegram interface analysis completed.",
+        findings: [],
+        recommendations: ["Improve the bot onboarding experience."],
+      }),
+    );
+
+    const result = await runUiUxAgent({
+      repositoryName: "telegram-bot",
+      files: [
+        {
+          path: "src/bot.ts",
+          content: `bot.command("start", (ctx) => ctx.reply("Welcome"));`,
+        },
+        {
+          path: "src/services/user.ts",
+          content: "export function getUser() {}",
+        },
+      ],
+    });
+
+    expect(generateAI).toHaveBeenCalledTimes(1);
+
+    const request = generateAI.mock.calls[0][0];
+
+    expect(request.prompt).toContain("telegram interface");
+    expect(request.prompt).toContain("src/bot.ts");
+    expect(request.prompt).not.toContain("src/services/user.ts");
+
+    expect(result.agent).toBe("UI/UX Agent");
+    expect(result.recommendations).toHaveLength(1);
+  });
+
+  it("rejects unsupported repositories", async () => {
     await expect(
       runUiUxAgent({
         repositoryName: "backend-only",
@@ -122,7 +158,9 @@ describe("UI/UX Agent", () => {
           },
         ],
       }),
-    ).rejects.toThrow("No frontend files available for UI/UX analysis");
+    ).rejects.toThrow(
+      "No supported interface files available for UI/UX analysis",
+    );
 
     expect(generateAI).not.toHaveBeenCalled();
   });

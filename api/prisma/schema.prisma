@@ -8,6 +8,13 @@ datasource db {
   provider = "postgresql"
 }
 
+enum AnalysisJobStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
 model User {
   id           String     @id @default(uuid())
   email        String     @unique
@@ -16,6 +23,7 @@ model User {
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
   analyses     Analysis[]
+  analysisJobs AnalysisJob[]
 }
 
 model Analysis {
@@ -28,9 +36,32 @@ model Analysis {
   totalFindings    Int      @default(0)
   report           Json
   createdAt        DateTime @default(now())
+  job AnalysisJob?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
   @@index([userId, repositoryName])
+}
+
+model AnalysisJob {
+  id            String            @id @default(uuid())
+  userId        String
+  repositoryUrl String
+  repositoryName String?
+  status        AnalysisJobStatus @default(PENDING)
+  progress      Int               @default(0)
+  currentStep   String?
+  errorMessage  String?
+  analysisId    String?           @unique
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  startedAt     DateTime?
+  completedAt   DateTime?
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  analysis Analysis? @relation(fields: [analysisId], references: [id], onDelete: SetNull)
+
+  @@index([userId, status, createdAt])
+  @@index([status, createdAt])
 }

@@ -228,7 +228,14 @@ export default function AnalysisDetailPage() {
                       },
                       {
                         label: "Average confidence",
-                        value: `${Math.round(metrics.averageConfidence * 100)}%`,
+                        value: Number.isFinite(metrics.averageConfidence)
+                          ? `${Math.round(
+                              Math.min(
+                                1,
+                                Math.max(0, metrics.averageConfidence),
+                              ) * 100,
+                            )}%`
+                          : "N/A",
                         icon: CheckCircle2,
                       },
                     ].map((item) => (
@@ -391,20 +398,23 @@ export default function AnalysisDetailPage() {
                         Top priorities
                       </h3>
                       <ul className="space-y-2">
-                        {executiveSummary.topPriorities.map((item, index) => (
-                          <li
-                            key={index}
-                            className="text-xs leading-5 text-[#A49BAF]"
-                          >
-                            • {item}
-                          </li>
-                        ))}
+                        {executiveSummary.topPriorities.length > 0 ? (
+  <ul className="space-y-2">
+    {executiveSummary.topPriorities.map((item, index) => (
+      <li key={index} className="text-xs leading-5 text-[#A49BAF]">
+        • {item}
+      </li>
+    ))}
+  </ul>
+) : (
+  <p className="text-xs text-[#80778F]">No priorities identified.</p>
+)}
                       </ul>
                     </div>
 
                     <div>
                       <h3 className="mb-3 text-xs font-semibold text-emerald-400">
-                        Positive observations
+                        No positive observations reported.
                       </h3>
                       <ul className="space-y-2">
                         {executiveSummary.positiveObservations.map(
@@ -475,14 +485,14 @@ export default function AnalysisDetailPage() {
               </section>
 
               {/* Recommendations */}
-              {analysis.recommendations.length > 0 && (
+              {(analysis.recommendations ?? []).length > 0 && (
                 <section className="rounded-2xl border border-[#2B2535] bg-[#15121B] p-6">
                   <h2 className="mb-4 text-sm font-medium">
                     Engineering recommendations
                   </h2>
 
                   <ul className="space-y-3">
-                    {analysis.recommendations.map((item, index) => (
+                    {(analysis.recommendations ?? []).map((item, index) => (
                       <li
                         key={index}
                         className="flex gap-3 text-sm leading-6 text-[#B9B0C5]"

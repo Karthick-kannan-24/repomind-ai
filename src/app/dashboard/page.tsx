@@ -85,40 +85,9 @@ export default function DashboardPage() {
     }
   }, []);
 
-  useEffect(() => {
-    let active = true;
-
-    async function load() {
-      try {
-        setLoading(true);
-        setError("");
-
-        const response = await getAnalysisHistory();
-
-        if (active) {
-          setAnalyses(response.data ?? []);
-        }
-      } catch (err) {
-        if (active) {
-          setError(
-            err instanceof Error
-              ? err.message
-              : "Unable to load dashboard data.",
-          );
-        }
-      } finally {
-        if (active) {
-          setLoading(false);
-        }
-      }
-    }
-
-    load();
-
-    return () => {
-      active = false;
-    };
-  }, []);
+ useEffect(() => {
+  void loadDashboard();
+}, [loadDashboard]);
 
   const uniqueRepositories = useMemo(() => {
     const repositories = new Map<string, AnalysisHistoryItem>();
@@ -163,36 +132,37 @@ export default function DashboardPage() {
       )
     : null;
 
-  const metrics = [
-    {
-      title: "Repositories analyzed",
-      value: loading ? "—" : uniqueRepositories.length,
-      description: "Unique repositories",
-      icon: GitBranch,
-    },
-    {
-      title: "Issues identified",
-      value: loading ? "—" : totalFindings,
-      description: "Findings across all analyses",
-      icon: ShieldAlert,
-    },
-    {
-      title: "Average health score",
-      value: loading
+ const metrics = [
+  {
+    title: "Repositories analyzed",
+    value: loading || error ? "—" : uniqueRepositories.length,
+    description: "Unique repositories in latest 20 reports",
+    icon: GitBranch,
+  },
+  {
+    title: "Issues identified",
+    value: loading || error ? "—" : totalFindings,
+    description: "Findings in latest 20 reports",
+    icon: ShieldAlert,
+  },
+  {
+    title: "Average health score",
+    value:
+      loading || error
         ? "—"
         : averageHealth !== null
           ? `${averageHealth}/100`
           : "—",
-      description: "Across available reports",
-      icon: Activity,
-    },
-    {
-      title: "Analyses completed",
-      value: loading ? "—" : completedCount,
-      description: "Successfully completed",
-      icon: Clock,
-    },
-  ];
+    description: "Across scored reports in latest 20",
+    icon: Activity,
+  },
+  {
+    title: "Analyses completed",
+    value: loading || error ? "—" : completedCount,
+    description: "Completed in latest 20 reports",
+    icon: Clock,
+  },
+];
 
   return (
     <div className="min-h-screen bg-[#0B0910] text-[#F4F1F8]">

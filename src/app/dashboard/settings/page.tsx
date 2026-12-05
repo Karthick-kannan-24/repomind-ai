@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
@@ -105,10 +105,16 @@ export default function SettingsPage() {
   const [passwordError, setPasswordError] = useState("");
   const [passwordSuccess, setPasswordSuccess] = useState("");
 
+  const [accountRetry, setAccountRetry] = useState(0);
+  const redirectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   useEffect(() => {
     let active = true;
 
     async function loadAccount() {
+      setIsLoading(true);
+      setAccountError("");
+
       try {
         const response = await getCurrentUser();
 
@@ -144,7 +150,15 @@ export default function SettingsPage() {
     return () => {
       active = false;
     };
-  }, [router]);
+  }, [router, accountRetry]);
+
+  useEffect(() => {
+    return () => {
+      if (redirectTimer.current) {
+        clearTimeout(redirectTimer.current);
+      }
+    };
+  }, []);
 
   async function handleChangePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -186,7 +200,7 @@ export default function SettingsPage() {
         "Password changed successfully. Redirecting to sign in...",
       );
 
-      setTimeout(() => {
+      redirectTimer.current = setTimeout(() => {
         router.replace("/signin");
       }, 1500);
     } catch (error) {
@@ -271,10 +285,20 @@ export default function SettingsPage() {
             {accountError && (
               <div
                 role="alert"
-                className="m-5 flex items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/[0.06] p-4 text-xs text-red-300"
+                className="m-5 flex flex-col gap-3 rounded-xl border border-red-500/20 bg-red-500/[0.06] p-4 sm:flex-row sm:items-center sm:justify-between"
               >
-                <AlertCircle size={16} />
-                {accountError}
+                <div className="flex items-center gap-2 text-xs text-red-300">
+                  <AlertCircle size={16} />
+                  {accountError}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setAccountRetry((value) => value + 1)}
+                  className="w-fit rounded-lg border border-red-500/30 px-3 py-2 text-xs text-red-300 transition hover:bg-red-500/10"
+                >
+                  Retry
+                </button>
               </div>
             )}
 
@@ -404,73 +428,78 @@ export default function SettingsPage() {
                 </div>
               </div>
 
-              <form onSubmit={handleChangePassword} className="space-y-5">
-                <PasswordField
-                  label="Current password"
-                  value={currentPassword}
-                  onChange={setCurrentPassword}
-                  visible={showCurrent}
-                  onToggle={() => setShowCurrent((value) => !value)}
-                  autoComplete="current-password"
-                />
+              <form onSubmit={handleChangePassword}>
+                <fieldset
+                  disabled={isSaving || Boolean(passwordSuccess)}
+                  className="space-y-5"
+                >
+                  <PasswordField
+                    label="Current password"
+                    value={currentPassword}
+                    onChange={setCurrentPassword}
+                    visible={showCurrent}
+                    onToggle={() => setShowCurrent((value) => !value)}
+                    autoComplete="current-password"
+                  />
 
-                <PasswordField
-                  label="New password"
-                  value={newPassword}
-                  onChange={setNewPassword}
-                  visible={showNew}
-                  onToggle={() => setShowNew((value) => !value)}
-                  autoComplete="new-password"
-                />
+                  <PasswordField
+                    label="New password"
+                    value={newPassword}
+                    onChange={setNewPassword}
+                    visible={showNew}
+                    onToggle={() => setShowNew((value) => !value)}
+                    autoComplete="new-password"
+                  />
 
-                <PasswordField
-                  label="Confirm new password"
-                  value={confirmPassword}
-                  onChange={setConfirmPassword}
-                  visible={showConfirm}
-                  onToggle={() => setShowConfirm((value) => !value)}
-                  autoComplete="new-password"
-                />
+                  <PasswordField
+                    label="Confirm new password"
+                    value={confirmPassword}
+                    onChange={setConfirmPassword}
+                    visible={showConfirm}
+                    onToggle={() => setShowConfirm((value) => !value)}
+                    autoComplete="new-password"
+                  />
 
-                {passwordError && (
-                  <div
-                    role="alert"
-                    className="flex items-start gap-2 rounded-xl border border-red-500/20 bg-red-500/[0.06] p-3 text-xs leading-5 text-red-300"
-                  >
-                    <AlertCircle size={15} className="mt-0.5 shrink-0" />
-                    {passwordError}
+                  {passwordError && (
+                    <div
+                      role="alert"
+                      className="flex items-start gap-2 rounded-xl border border-red-500/20 bg-red-500/[0.06] p-3 text-xs leading-5 text-red-300"
+                    >
+                      <AlertCircle size={15} className="mt-0.5 shrink-0" />
+                      {passwordError}
+                    </div>
+                  )}
+
+                  {passwordSuccess && (
+                    <div
+                      role="status"
+                      className="flex items-start gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] p-3 text-xs leading-5 text-emerald-300"
+                    >
+                      <CheckCircle2 size={15} className="mt-0.5 shrink-0" />
+                      {passwordSuccess}
+                    </div>
+                  )}
+
+                  <div className="flex flex-col gap-3 border-t border-[#342D40] pt-5 sm:flex-row sm:items-center sm:justify-between">
+                    <p className="text-[10px] text-[#716980]">
+                      Your password is securely hashed before storage.
+                    </p>
+
+                    <button
+                      type="submit"
+                      disabled={isSaving}
+                      className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#7955D9] px-5 py-3 text-xs font-semibold text-white shadow-[0_5px_20px_rgba(121,85,217,0.16)] transition hover:bg-[#8869E8] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {isSaving ? (
+                        <Loader2 size={15} className="animate-spin" />
+                      ) : (
+                        <LockKeyhole size={15} />
+                      )}
+
+                      {isSaving ? "Updating password..." : "Update password"}
+                    </button>
                   </div>
-                )}
-
-                {passwordSuccess && (
-                  <div
-                    role="status"
-                    className="flex items-start gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] p-3 text-xs leading-5 text-emerald-300"
-                  >
-                    <CheckCircle2 size={15} className="mt-0.5 shrink-0" />
-                    {passwordSuccess}
-                  </div>
-                )}
-
-                <div className="flex flex-col gap-3 border-t border-[#342D40] pt-5 sm:flex-row sm:items-center sm:justify-between">
-                  <p className="text-[10px] text-[#716980]">
-                    Your password is securely hashed before storage.
-                  </p>
-
-                  <button
-                    type="submit"
-                    disabled={isSaving}
-                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#7955D9] px-5 py-3 text-xs font-semibold text-white shadow-[0_5px_20px_rgba(121,85,217,0.16)] transition hover:bg-[#8869E8] disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {isSaving ? (
-                      <Loader2 size={15} className="animate-spin" />
-                    ) : (
-                      <LockKeyhole size={15} />
-                    )}
-
-                    {isSaving ? "Updating password..." : "Update password"}
-                  </button>
-                </div>
+                </fieldset>
               </form>
             </div>
           </motion.section>

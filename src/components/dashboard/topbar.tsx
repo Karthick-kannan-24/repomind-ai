@@ -3,8 +3,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search, Bell, LogOut } from "lucide-react";
+import Link from "next/link";
+import { Search, Bell, LogOut, Loader2 } from "lucide-react";
+
 import { logoutUser } from "@/lib/api";
+import { useAnalysisJobs } from "@/components/analysis/analysis-jobs-provider";
 
 interface TopbarProps {
   title?: string;
@@ -16,8 +19,14 @@ export function Topbar({
   breadcrumb = "Workspace / Overview",
 }: TopbarProps) {
   const router = useRouter();
+  const { jobs } = useAnalysisJobs();
+
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
+
+  const activeJob = jobs.find(
+    (job) => job.status === "PENDING" || job.status === "RUNNING",
+  );
 
   async function handleSignOut() {
     setIsSigningOut(true);
@@ -50,6 +59,26 @@ export function Topbar({
             ⌘ K
           </kbd>
         </button>
+
+        {activeJob && (
+          <Link
+            href="/dashboard/repositories"
+            title={activeJob.currentStep || "Analysis in progress"}
+            className="hidden items-center gap-2 rounded-xl border border-[#7955D9]/30 bg-[#7955D9]/10 px-3 py-2.5 transition hover:border-[#7955D9] sm:flex"
+          >
+            <Loader2
+              size={14}
+              className="animate-spin text-[#B9A2FF]"
+            />
+            <span className="max-w-[130px] truncate text-xs text-[#D6C9F5]">
+              {activeJob.repositoryName ||
+                activeJob.repositoryUrl.split("/").slice(-1)[0]}
+            </span>
+            <span className="text-xs font-medium tabular-nums text-[#B9A2FF]">
+              {activeJob.progress}%
+            </span>
+          </Link>
+        )}
 
         <button
           aria-label="Notifications"

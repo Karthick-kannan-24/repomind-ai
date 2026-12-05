@@ -175,10 +175,59 @@ export interface AnalysisHistoryResponse {
   data: AnalysisHistoryItem[];
 }
 
+export interface SecurityOverviewReport {
+  id: string;
+  repositoryName: string;
+  repositoryUrl: string;
+  createdAt: string;
+  findings: AnalysisFinding[];
+}
+
+export interface SecurityOverviewResponse {
+  success: boolean;
+  data: SecurityOverviewReport[];
+}
+
 export interface AnalysisDetailResponse {
   success: boolean;
   data: AnalysisApiData & {
     id: string;
     createdAt: string;
   };
+}
+
+export type AnalysisJobStatus = "PENDING" | "RUNNING" | "COMPLETED" | "FAILED";
+
+export interface AnalysisJob {
+  id: string;
+  repositoryUrl: string;
+  repositoryName: string | null;
+  status: AnalysisJobStatus;
+  progress: number;
+  currentStep: string | null;
+  errorMessage: string | null;
+  analysisId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  startedAt: string | null;
+  completedAt: string | null;
+}
+
+export interface AnalysisJobCreateResponse {
+  success: boolean;
+  message: string;
+  data: Pick<
+    AnalysisJob,
+    "id" | "repositoryUrl" | "status" | "progress" | "currentStep" | "createdAt"
+  >;
+}
+
+export interface AnalysisJobsResponse {
+  success: boolean;
+  data: AnalysisJob[];
+}
+
+export interface AnalysisJobResponse {
+  success: boolean;
+  data: AnalysisJob;
 }

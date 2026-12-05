@@ -8,7 +8,7 @@ import { validateFindingEvidence } from "../evidence-validator.js";
 import { verifyFinding } from "../finding-verifier.js";
 import { assessFindingConfidence } from "../confidence-assessor.js";
 import { runUiUxAgent } from "./ui-ux-agent.js";
-import { isFrontendFile } from "./frontend-file-filter.js";
+import { detectInterfaceType } from "./interface-file-detector.js";
 
 export type AgentStatus = "completed" | "failed" | "skipped";
 
@@ -36,6 +36,7 @@ export interface OrchestratorInput {
   repositoryName: string;
   files: { path: string; content: string }[];
   signal?: AbortSignal;
+  onProgress?: (progress: number, currentStep: string) => Promise<void>;
 }
 
 async function executeAgent(
@@ -99,7 +100,6 @@ export async function runAnalysisAgents(
   const agentDefinitions: {
     name: string;
     fn: (input: OrchestratorInput) => Promise<AgentResponse>;
-    requiresFrontend?: boolean;
   }[] = [
     { name: "Security Agent", fn: runSecurityAgent },
     { name: "Architecture Agent", fn: runArchitectureAgent },
@@ -107,16 +107,19 @@ export async function runAnalysisAgents(
     {
       name: "UI/UX Agent",
       fn: runUiUxAgent,
-      requiresFrontend: true,
     },
   ];
 
-  for (const agent of agentDefinitions) {
-    // Stop immediately if the analysis was cancelled.
+  for (const [index, agent] of agentDefinitions.entries()) {
     input.signal?.throwIfAborted();
+
+    const agentProgress = 20 + index * 15;
+
+    await input.onProgress?.(agentProgress, `${agent.name} running`);
+
     if (
-      agent.requiresFrontend &&
-      !input.files.some((file) => isFrontendFile(file.path))
+      agent.name === "UI/UX Agent" &&
+      detectInterfaceType(input.files) === "unknown"
     ) {
       agents.push({
         agent: agent.name,
@@ -126,6 +129,8 @@ export async function runAnalysisAgents(
         skipReason: "No frontend files available for analysis.",
       });
 
+      await input.onProgress?.(agentProgress + 12, `${agent.name} skipped`);
+
       continue;
     }
 
@@ -133,14 +138,17 @@ export async function runAnalysisAgents(
 
     agents.push(result);
 
+    await input.onProgress?.(
+      agentProgress + 12,
+      `${agent.name} ${result.status}`,
+    );
+
     if (result.status === "failed" && isProviderUnavailable(result)) {
       console.warn(
         `AI provider unavailable. Skipping remaining agents after ${agent.name}.`,
       );
 
-      const remainingAgents = agentDefinitions.slice(
-        agentDefinitions.indexOf(agent) + 1,
-      );
+      const remainingAgents = agentDefinitions.slice(index + 1);
 
       for (const remainingAgent of remainingAgents) {
         agents.push({

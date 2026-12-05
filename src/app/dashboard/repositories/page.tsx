@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { motion } from "motion/react";
 import {
@@ -15,33 +15,46 @@ import {
   Loader2,
   History,
   Eye,
+  Clock3,
 } from "lucide-react";
 import Link from "next/link";
 
 import { AppSidebar } from "@/components/dashboard/app-sidebar";
 import { Topbar } from "@/components/dashboard/topbar";
 import { MobileNav } from "@/components/dashboard/mobile-nav";
+import { useAnalysisJobs } from "@/components/analysis/analysis-jobs-provider";
 import { analyzeRepository as analyzeRepositoryApi, ApiError } from "@/lib/api";
-import type { AnalysisApiData } from "@/types/analysis-api";
 
 export default function RepositoriesPage() {
+  const {
+    jobs,
+    isLoading: isJobsLoading,
+    error: jobsError,
+    refreshJobs,
+  } = useAnalysisJobs();
+
   const [repositoryUrl, setRepositoryUrl] = useState("");
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
-  const [analysisData, setAnalysisData] = useState<AnalysisApiData | null>(
-    null,
+
+  const latestJob = jobs[0] ?? null;
+
+  const hasActiveJob = jobs.some(
+    (job) => job.status === "PENDING" || job.status === "RUNNING",
   );
 
   async function handleAnalyzeRepository(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     setAnalysisError(null);
-    setAnalysisData(null);
-    setIsAnalyzing(true);
+    setIsSubmitting(true);
 
     try {
       const response = await analyzeRepositoryApi(repositoryUrl.trim());
-      setAnalysisData(response.data);
+
+      setRepositoryUrl(response.data.repositoryUrl);
+
+      await refreshJobs();
     } catch (error) {
       setAnalysisError(
         error instanceof ApiError
@@ -51,12 +64,9 @@ export default function RepositoriesPage() {
             : "Something went wrong. Please try again.",
       );
     } finally {
-      setIsAnalyzing(false);
+      setIsSubmitting(false);
     }
   }
-
-  const analysis = analysisData?.analysis;
-  const metrics = analysis?.metrics;
 
   return (
     <div className="min-h-screen bg-[#0B0910] text-[#F4F1F8]">
@@ -132,19 +142,19 @@ export default function RepositoriesPage() {
                   onChange={(event) => setRepositoryUrl(event.target.value)}
                   placeholder="https://github.com/owner/repository"
                   required
-                  disabled={isAnalyzing}
+                  disabled={isSubmitting}
                   className="min-w-0 flex-1 rounded-xl border border-[#403354] bg-[#100D17] px-4 py-3.5 text-sm text-white outline-none transition placeholder:text-[#716980] focus:border-[#A78BFA] disabled:opacity-60"
                 />
 
                 <button
                   type="submit"
-                  disabled={isAnalyzing || !repositoryUrl.trim()}
+                  disabled={isSubmitting || !repositoryUrl.trim()}
                   className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#7955D9] px-6 py-3.5 text-sm font-medium text-white transition hover:bg-[#8869E8] disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {isAnalyzing ? (
+                  {isSubmitting ? (
                     <>
                       <Loader2 size={16} className="animate-spin" />
-                      Analyzing...
+                      Queuing...
                     </>
                   ) : (
                     <>
@@ -168,19 +178,17 @@ export default function RepositoriesPage() {
                 </div>
               )}
 
-              {isAnalyzing && (
-                <div className="mt-5 flex items-center gap-3 rounded-xl border border-[#403354] bg-[#100D17]/70 p-4">
-                  <Loader2 size={17} className="animate-spin text-[#B9A2FF]" />
-                  <p className="text-sm text-[#C5B8D8]">
-                    Scanning repository and running AI agents. This may take a
-                    while...
-                  </p>
-                </div>
+              {hasActiveJob && (
+                <p className="mt-4 flex items-center gap-2 text-xs text-[#A49BAF]">
+                  <Clock3 size={14} className="text-[#B9A2FF]" />
+                  You can navigate to other pages. Your analysis will continue
+                  running in the background.
+                </p>
               )}
             </div>
           </motion.section>
 
-          {/* Agent overview */}
+          {/* AI engineering team */}
           <section>
             <h2 className="mb-4 text-sm font-medium">
               Your AI engineering team
@@ -227,87 +235,152 @@ export default function RepositoriesPage() {
             </div>
           </section>
 
-          {/* Analysis result */}
-          {analysisData && (
-            <motion.section
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="rounded-2xl border border-[#403354] bg-[#15121B] p-6"
-            >
-              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                <div>
-                  <div className="flex items-center gap-2">
-                    {analysis?.status === "completed" ? (
-                      <CheckCircle2 size={18} className="text-emerald-400" />
-                    ) : (
-                      <AlertCircle size={18} className="text-amber-400" />
-                    )}
+          {/* Latest analysis job */}
+          <section>
+            <h2 className="mb-4 text-sm font-medium">Latest analysis</h2>
 
-                    <h2 className="text-base font-semibold">
-                      {analysis?.status === "completed"
-                        ? "Analysis completed"
-                        : analysis?.status === "partial"
-                          ? "Partial analysis completed"
-                          : "Analysis failed"}
-                    </h2>
-                  </div>
-
-                  <p className="mt-2 text-sm text-[#A49BAF]">
-                    {analysisData.repository.fullName}
-                  </p>
-                </div>
-
-                <Link
-                  href={`/dashboard/analyses/${analysisData.id}`}
-                  className="inline-flex items-center gap-2 text-xs text-[#B9A2FF] hover:text-white"
-                >
-                  View full report
-                  <ArrowRight size={14} />
-                </Link>
+            {isJobsLoading ? (
+              <div className="flex items-center gap-3 rounded-2xl border border-[#2B2535] bg-[#15121B] p-6 text-sm text-[#A49BAF]">
+                <Loader2 size={17} className="animate-spin text-[#B9A2FF]" />
+                Loading your latest analysis...
               </div>
+            ) : jobsError ? (
+              <div
+                role="alert"
+                className="flex flex-col gap-3 rounded-2xl border border-red-500/20 bg-red-500/5 p-6 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <p className="text-sm text-red-300">{jobsError}</p>
 
-              {metrics ? (
-                <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-                  <div className="rounded-xl border border-[#2B2535] bg-[#100D17] p-4">
-                    <p className="text-2xl font-semibold">
-                      {metrics.totalFindings}
-                    </p>
-                    <p className="mt-1 text-xs text-[#91899F]">
-                      Findings detected
+                <button
+                  type="button"
+                  onClick={() => void refreshJobs()}
+                  className="w-fit rounded-lg border border-red-500/30 px-4 py-2 text-xs font-medium text-red-300 transition hover:bg-red-500/10"
+                >
+                  Retry
+                </button>
+              </div>
+            ) : !latestJob ? (
+              <div className="rounded-2xl border border-[#2B2535] bg-[#15121B] p-8 text-center">
+                <GitBranch size={24} className="mx-auto text-[#80778F]" />
+                <h3 className="mt-4 text-sm font-medium text-[#F4F1F8]">
+                  No analyses yet
+                </h3>
+                <p className="mt-2 text-xs leading-6 text-[#91899F]">
+                  Submit a GitHub repository above to get your first engineering
+                  assessment.
+                </p>
+              </div>
+            ) : (
+              <motion.section
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="rounded-2xl border border-[#403354] bg-[#15121B] p-6"
+              >
+                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      {latestJob.status === "COMPLETED" ? (
+                        <CheckCircle2 size={18} className="text-emerald-400" />
+                      ) : latestJob.status === "FAILED" ? (
+                        <AlertCircle size={18} className="text-red-400" />
+                      ) : (
+                        <Loader2
+                          size={18}
+                          className="animate-spin text-[#B9A2FF]"
+                        />
+                      )}
+
+                      <h2 className="text-base font-semibold">
+                        {latestJob.status === "PENDING"
+                          ? "Analysis queued"
+                          : latestJob.status === "RUNNING"
+                            ? "Analysis in progress"
+                            : latestJob.status === "COMPLETED"
+                              ? "Analysis completed"
+                              : "Analysis failed"}
+                      </h2>
+                    </div>
+
+                    <p className="mt-2 break-all text-sm text-[#A49BAF]">
+                      {latestJob.repositoryName || latestJob.repositoryUrl}
                     </p>
                   </div>
 
-                  <div className="rounded-xl border border-[#2B2535] bg-[#100D17] p-4">
-                    <p className="text-2xl font-semibold">
-                      {metrics.healthScore}/100
-                    </p>
-                    <p className="mt-1 text-xs text-[#91899F]">Health score</p>
-                  </div>
-
-                  <div className="rounded-xl border border-[#2B2535] bg-[#100D17] p-4">
-                    <p className="text-2xl font-semibold">
-                      {analysis?.completedAgents ?? 0}/
-                      {analysis?.agents.length ?? 0}
-                    </p>
-                    <p className="mt-1 text-xs text-[#91899F]">
-                      Agents completed
-                    </p>
-                  </div>
+                  {latestJob.analysisId && (
+                    <Link
+                      href={`/dashboard/analyses/${latestJob.analysisId}`}
+                      className="inline-flex shrink-0 items-center gap-2 text-xs text-[#B9A2FF] hover:text-white"
+                    >
+                      View full report
+                      <ArrowRight size={14} />
+                    </Link>
+                  )}
                 </div>
-              ) : (
-                <p className="mt-5 text-sm text-amber-300">
-                  Metrics are unavailable because the AI agents did not complete
-                  the analysis successfully.
-                </p>
-              )}
 
-              {analysis?.summaryError && (
-                <p className="mt-4 text-xs text-[#A49BAF]">
-                  {analysis.summaryError}
-                </p>
-              )}
-            </motion.section>
-          )}
+                {(latestJob.status === "PENDING" ||
+                  latestJob.status === "RUNNING") && (
+                  <div className="mt-6">
+                    <div className="mb-3 flex items-center justify-between gap-4">
+                      <p className="text-sm text-[#C5B8D8]">
+                        {latestJob.currentStep || "Waiting for worker..."}
+                      </p>
+                      <span className="shrink-0 text-sm font-medium tabular-nums text-[#B9A2FF]">
+                        {latestJob.progress}%
+                      </span>
+                    </div>
+
+                    <div
+                      className="h-2 overflow-hidden rounded-full bg-[#2B2535]"
+                      role="progressbar"
+                      aria-valuenow={latestJob.progress}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-label="Repository analysis progress"
+                    >
+                      <div
+                        className="h-full rounded-full bg-[#7955D9] transition-all duration-500"
+                        style={{ width: `${latestJob.progress}%` }}
+                      />
+                    </div>
+
+                    <p className="mt-3 text-xs text-[#91899F]">
+                      Progress is automatically refreshed while the analysis is
+                      active.
+                    </p>
+                  </div>
+                )}
+
+                {latestJob.status === "COMPLETED" && (
+                  <div className="mt-5 rounded-xl border border-emerald-500/15 bg-emerald-500/5 p-4">
+                    <p className="text-sm text-emerald-300">
+                      Your repository assessment is ready.
+                    </p>
+                    {latestJob.analysisId && (
+                      <Link
+                        href={`/dashboard/analyses/${latestJob.analysisId}`}
+                        className="mt-3 inline-flex items-center gap-2 text-xs text-[#B9A2FF] hover:text-white"
+                      >
+                        Open analysis report
+                        <ArrowRight size={14} />
+                      </Link>
+                    )}
+                  </div>
+                )}
+
+                {latestJob.status === "FAILED" && (
+                  <div
+                    className="mt-5 rounded-xl border border-red-500/20 bg-red-500/5 p-4"
+                    role="alert"
+                  >
+                    <p className="text-sm text-red-300">
+                      {latestJob.errorMessage ||
+                        "Repository analysis failed. Please try again."}
+                    </p>
+                  </div>
+                )}
+              </motion.section>
+            )}
+          </section>
         </main>
       </div>
 

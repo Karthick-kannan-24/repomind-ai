@@ -3,10 +3,14 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const {
   prismaCreateMock,
+  prismaAnalysisJobUpdateMock,
+  prismaTransactionMock,
   scanRepositoryMock,
   generateAnalysisReportMock,
 } = vi.hoisted(() => ({
   prismaCreateMock: vi.fn(),
+  prismaAnalysisJobUpdateMock: vi.fn(),
+  prismaTransactionMock: vi.fn(),
   scanRepositoryMock: vi.fn(),
   generateAnalysisReportMock: vi.fn(),
 }));
@@ -16,6 +20,10 @@ vi.mock("../../config/database.js", () => ({
     analysis: {
       create: prismaCreateMock,
     },
+    analysisJob: {
+      update: prismaAnalysisJobUpdateMock,
+    },
+    $transaction: prismaTransactionMock,
   },
 }));
 
@@ -61,14 +69,31 @@ describe("Analysis Service", () => {
       id: "analysis-123",
       createdAt: new Date("2026-12-04T12:00:00.000Z"),
     });
+
+    prismaAnalysisJobUpdateMock.mockResolvedValue({});
+
+    prismaTransactionMock.mockImplementation(async (callback) => {
+      return callback({
+        analysis: {
+          create: prismaCreateMock,
+        },
+        analysisJob: {
+          update: prismaAnalysisJobUpdateMock,
+        },
+      });
+    });
   });
 
   it("should return the saved analysis ID and creation date", async () => {
     const result = await analyzeRepository(
       "https://github.com/expressjs/express",
       "test-user-123",
+      {
+        jobId: "job-123",
+      },
     );
 
+    expect(prismaTransactionMock).toHaveBeenCalledTimes(1);
     expect(prismaCreateMock).toHaveBeenCalledTimes(1);
 
     expect(result.id).toBe("analysis-123");
@@ -78,5 +103,40 @@ describe("Analysis Service", () => {
 
     expect(result.repository.fullName).toBe("expressjs/express");
     expect(result.analysis.status).toBe("completed");
+  });
+
+  it("should link the saved report to its analysis job", async () => {
+    await analyzeRepository(
+      "https://github.com/expressjs/express",
+      "test-user-123",
+      {
+        jobId: "job-123",
+      },
+    );
+
+    expect(prismaCreateMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          job: {
+            connect: {
+              id: "job-123",
+            },
+          },
+        }),
+      }),
+    );
+
+    expect(prismaAnalysisJobUpdateMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          id: "job-123",
+        },
+        data: expect.objectContaining({
+          status: "COMPLETED",
+          progress: 100,
+          analysisId: "analysis-123",
+        }),
+      }),
+    );
   });
 });

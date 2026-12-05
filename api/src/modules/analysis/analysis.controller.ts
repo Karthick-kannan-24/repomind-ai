@@ -3,8 +3,8 @@ import { analysisRequestSchema } from "./analysis.schema.js";
 import { analyzeRepository } from "./analysis.service.js";
 import type { AuthenticatedRequest } from "../../middleware/auth.js";
 import { prisma } from "../../config/database.js";
-
-let activeAnalyses = 0;
+import type { DeduplicatedFinding } from "../../ai/finding-deduplicator.js";
+import { repositoryUrlSchema } from "../repository/repository.schema.js";
 
 const MAX_CONCURRENT_ANALYSES = 2;
 const ANALYSIS_TIMEOUT_MS = 120_000;
@@ -94,6 +94,18 @@ function getSafeErrorResponse(error: unknown) {
   };
 }
 
+const MAX_ACTIVE_JOBS_PER_USER = 3;
+
+function getRepositoryKey(repositoryUrl: string): string | null {
+  try {
+    const parsed = repositoryUrlSchema.parse({ url: repositoryUrl });
+
+    return `${parsed.url.owner}/${parsed.url.repo}`.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
 export async function analyzeRepositoryController(
   req: AuthenticatedRequest,
   res: Response,
@@ -112,7 +124,6 @@ export async function analyzeRepositoryController(
     return;
   }
 
-  // Check authentication before consuming a concurrency slot.
   if (!req.userId) {
     res.status(401).json({
       success: false,
@@ -121,76 +132,285 @@ export async function analyzeRepositoryController(
     return;
   }
 
-  if (activeAnalyses >= MAX_CONCURRENT_ANALYSES) {
-    res.status(429).json({
+  try {
+    const repositoryKey = getRepositoryKey(validation.data.repositoryUrl);
+
+    if (!repositoryKey) {
+      res.status(400).json({
+        success: false,
+        message: "Invalid GitHub repository URL.",
+      });
+      return;
+    }
+
+    const result = await prisma.$transaction(async (tx) => {
+      // Prevent simultaneous requests for the same user and repository.
+      await tx.$queryRaw`
+          SELECT pg_advisory_xact_lock(
+            hashtext(${req.userId}),
+            hashtext(${repositoryKey})
+          ) IS NULL AS locked
+        `;
+
+      const activeJobs = await tx.analysisJob.findMany({
+        where: {
+          userId: req.userId,
+          status: {
+            in: ["PENDING", "RUNNING"],
+          },
+        },
+        select: {
+          id: true,
+          repositoryUrl: true,
+        },
+      });
+
+      const duplicateJob = activeJobs.find(
+        (job) => getRepositoryKey(job.repositoryUrl) === repositoryKey,
+      );
+
+      if (duplicateJob) {
+        return { type: "duplicate" as const };
+      }
+
+      if (activeJobs.length >= MAX_ACTIVE_JOBS_PER_USER) {
+        return { type: "limit" as const };
+      }
+
+      const job = await tx.analysisJob.create({
+        data: {
+          userId: req.userId!,
+          repositoryUrl: validation.data.repositoryUrl,
+          currentStep: "Waiting in queue",
+        },
+        select: {
+          id: true,
+          repositoryUrl: true,
+          status: true,
+          progress: true,
+          currentStep: true,
+          createdAt: true,
+        },
+      });
+
+      return { type: "created" as const, job };
+    });
+
+    if (result.type === "duplicate") {
+      res.status(409).json({
+        success: false,
+        message:
+          "You're already analyzing this repository. Please wait until the current analysis is complete.",
+      });
+      return;
+    }
+
+    if (result.type === "limit") {
+      res.status(429).json({
+        success: false,
+        message:
+          "You already have 3 active analysis jobs. Please wait for one to finish.",
+      });
+      return;
+    }
+
+    console.log("[Analysis] Job queued:", result.job.id);
+
+    res.status(202).json({
+      success: true,
+      message: "Repository analysis queued successfully",
+      data: result.job,
+    });
+  } catch (error) {
+    console.error("Analysis job creation error:", error);
+
+    res.status(500).json({
       success: false,
-      message: "Too many analyses running. Please try again shortly.",
+      message: "Failed to queue repository analysis.",
+    });
+  }
+}
+
+export async function getAnalysisJobsController(
+  req: AuthenticatedRequest,
+  res: Response,
+): Promise<void> {
+  if (!req.userId) {
+    res.status(401).json({
+      success: false,
+      message: "Authentication required",
     });
     return;
   }
 
-  activeAnalyses++;
-
-  const abortController = new AbortController();
-
-  const onResponseClose = () => {
-    if (!res.writableEnded) {
-      const error = new Error("Client disconnected");
-      error.name = "AbortError";
-      abortController.abort(error);
-    }
-  };
-
-  res.on("close", onResponseClose);
-
-  console.log("[Analysis] Request received:", validation.data.repositoryUrl);
-
-  const analysisPromise = analyzeRepository(
-    validation.data.repositoryUrl,
-    req.userId,
-    abortController.signal,
-  );
-
-  // Release the concurrency slot only when the actual analysis finishes.
-  analysisPromise.then(
-    () => {
-      activeAnalyses--;
-    },
-    () => {
-      activeAnalyses--;
-    },
-  );
-
   try {
-    console.log("[Analysis] Starting repository analysis...");
-    const result = await withTimeout(
-      analysisPromise,
-      ANALYSIS_TIMEOUT_MS,
-      (error) => abortController.abort(error),
-    );
+    const jobs = await prisma.analysisJob.findMany({
+      where: {
+        userId: req.userId,
+      },
+      select: {
+        id: true,
+        repositoryUrl: true,
+        repositoryName: true,
+        status: true,
+        progress: true,
+        currentStep: true,
+        errorMessage: true,
+        analysisId: true,
+        createdAt: true,
+        updatedAt: true,
+        startedAt: true,
+        completedAt: true,
+      },
+      orderBy: {
+        createdAt: "desc",
+      },
+      take: 10,
+    });
 
     res.status(200).json({
       success: true,
-      message: "Repository analysis completed successfully",
-      data: result,
+      data: jobs,
     });
   } catch (error) {
-    console.error("Analysis controller error:", error);
+    console.error("Analysis jobs retrieval error:", error);
 
-    if (res.destroyed || res.writableEnded) {
+    res.status(500).json({
+      success: false,
+      message: "Failed to retrieve analysis jobs.",
+    });
+  }
+}
+
+export async function getAnalysisJobByIdController(
+  req: AuthenticatedRequest,
+  res: Response,
+): Promise<void> {
+  if (!req.userId) {
+    res.status(401).json({
+      success: false,
+      message: "Authentication required",
+    });
+    return;
+  }
+
+  const { id } = req.params;
+
+  if (typeof id !== "string" || !id.trim()) {
+    res.status(400).json({
+      success: false,
+      message: "Invalid job ID.",
+    });
+    return;
+  }
+
+  try {
+    const job = await prisma.analysisJob.findFirst({
+      where: {
+        id,
+        userId: req.userId,
+      },
+      select: {
+        id: true,
+        repositoryUrl: true,
+        repositoryName: true,
+        status: true,
+        progress: true,
+        currentStep: true,
+        errorMessage: true,
+        analysisId: true,
+        createdAt: true,
+        updatedAt: true,
+        startedAt: true,
+        completedAt: true,
+      },
+    });
+
+    if (!job) {
+      res.status(404).json({
+        success: false,
+        message: "Analysis job not found.",
+      });
       return;
     }
 
-    const safeError = getSafeErrorResponse(error);
+    res.status(200).json({
+      success: true,
+      data: job,
+    });
+  } catch (error) {
+    console.error("Analysis job retrieval error:", error);
 
-    if (!res.headersSent) {
-      res.status(safeError.status).json({
-        success: false,
-        message: safeError.message,
-      });
-    }
-  } finally {
-    res.removeListener("close", onResponseClose);
+    res.status(500).json({
+      success: false,
+      message: "Failed to retrieve analysis job.",
+    });
+  }
+}
+
+export async function getSecurityOverviewController(
+  req: AuthenticatedRequest,
+  res: Response,
+): Promise<void> {
+  if (!req.userId) {
+    res.status(401).json({
+      success: false,
+      message: "Authentication required",
+    });
+    return;
+  }
+
+  try {
+    const analyses = await prisma.analysis.findMany({
+      where: {
+        userId: req.userId,
+      },
+      select: {
+        id: true,
+        repositoryName: true,
+        repositoryUrl: true,
+        createdAt: true,
+        report: true,
+      },
+      orderBy: {
+        createdAt: "desc",
+      },
+      take: 20,
+    });
+
+    const reports = analyses.map((analysis) => {
+      const report = analysis.report as {
+        analysis?: {
+          findings?: DeduplicatedFinding[];
+        };
+      };
+
+      const findings = Array.isArray(report.analysis?.findings)
+        ? report.analysis.findings.filter((finding) =>
+            finding.detectedBy.includes("Security Agent"),
+          )
+        : [];
+
+      return {
+        id: analysis.id,
+        repositoryName: analysis.repositoryName,
+        repositoryUrl: analysis.repositoryUrl,
+        createdAt: analysis.createdAt,
+        findings,
+      };
+    });
+
+    res.status(200).json({
+      success: true,
+      data: reports,
+    });
+  } catch (error) {
+    console.error("Security overview error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to retrieve security overview.",
+    });
   }
 }
 
