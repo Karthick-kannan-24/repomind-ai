@@ -1,36 +1,478 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 🧠 RepoMind AI
 
-## Getting Started
+**RepoMind AI** is a full-stack repository intelligence platform that analyzes public GitHub repositories with multiple AI engineering agents. It produces a health score, architecture and code-quality insights, security findings, UI/UX observations, evidence-backed recommendations, and a searchable analysis history.
 
-First, run the development server:
+<div align="center">
+
+![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=nextdotjs)
+![React](https://img.shields.io/badge/React-19-149ECA?logo=react)
+![TypeScript](https://img.shields.io/badge/TypeScript-5%20%2F%207-3178C6?logo=typescript)
+![Express](https://img.shields.io/badge/Express-5-000000?logo=express)
+![Prisma](https://img.shields.io/badge/Prisma-7-2D3748?logo=prisma)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Database-4169E1?logo=postgresql)
+![Google Gemini](https://img.shields.io/badge/Google-Gemini-4285F4)
+
+</div>
+
+---
+
+## ✨ Features
+
+### 🔐 Authentication and account security
+- Username, email, and password sign-up
+- Secure sign-in with an HTTP-only authentication cookie
+- Password change for authenticated users
+- Forgot-password and reset-password flow
+- Password-reset email delivery through Resend
+- Argon2 password hashing and JWT token-version invalidation
+- Protected dashboard routes and API endpoints
+- Account profile and membership details
+
+### 🧪 Repository analysis
+- Submit any public GitHub repository URL
+- Fetch repository metadata and source files
+- Detect the repository technology stack
+- Filter and prioritize relevant source files
+- Run four specialized AI agents:
+  - **Security Agent** — vulnerabilities and security risks
+  - **Architecture Agent** — structure and design decisions
+  - **Code Quality Agent** — maintainability and best practices
+  - **UI/UX Agent** — interface, accessibility, and responsive design
+- Skip UI/UX analysis when no frontend interface files are detected
+- Deduplicate findings and validate supporting evidence
+- Assess finding confidence and generate recommendations
+- Produce a final health score and severity distribution
+
+### 📊 Dashboard and reports
+- Overview of repositories, findings, health, and recent activity
+- Health-score and severity visualizations
+- Latest 20 saved repository analyses
+- Repository and status search/filter controls
+- Detailed report view with agent activity and findings
+- Scan progress and completed/failed/partial analysis states
+- Security overview filtered by severity
+
+### 🔔 Background jobs and notifications
+- Queue-based repository analysis
+- Worker polling every two seconds
+- Up to two concurrent analyses
+- Automatic recovery after service interruptions
+- Analysis timeout protection
+- Live job progress and current-step updates
+- Queued, running, completed, and failed notifications
+- Read, clear, and mark-all-read notification actions
+
+---
+
+## 🏗️ Project architecture
+
+```text
+Browser
+  │
+  ▼
+Next.js 16 frontend
+  │  /api/* requests
+  ▼
+Next.js catch-all proxy
+  │
+  ▼
+Express 5 REST API
+  ├── Authentication
+  ├── Repository scanning
+  ├── Analysis jobs
+  ├── AI agent orchestration
+  └── Notifications
+       │
+       ├── PostgreSQL + Prisma
+       ├── GitHub REST API
+       ├── Google Gemini
+       └── Resend email
+```
+
+The Next.js frontend never connects directly to the backend from the browser. Requests to `/api/*` are forwarded by [src/app/api/[...path]/route.ts](src/app/api/[...path]/route.ts) to the Express server configured by `API_URL`.
+
+---
+
+## 🔄 Analysis flow
+
+1. **Authenticate** — The user signs in or signs up. The API issues an HTTP-only cookie.
+2. **Submit repository** — The dashboard sends a GitHub URL to `POST /api/analysis/analyze`.
+3. **Queue job** — The API validates the URL and creates a `PENDING` analysis job.
+4. **Dispatch worker** — The background worker claims the job and marks it `RUNNING`.
+5. **Scan repository** — The backend fetches repository metadata and relevant source files from GitHub.
+6. **Detect stack** — Repository context, package files, and technology signals are collected.
+7. **Run agents** — Security, architecture, quality, and applicable UI/UX agents inspect the source.
+8. **Process findings** — Evidence is checked, duplicates are removed, and confidence is assessed.
+9. **Generate report** — A health score, metrics, recommendations, and severity distribution are produced.
+10. **Persist results** — Prisma saves the report and links it to the completed job.
+11. **Notify user** — The frontend polls job and notification endpoints and shows the final report.
+
+---
+
+## 🧰 Technology stack
+
+| Area | Technology |
+|---|---|
+| Frontend | Next.js 16, React 19, TypeScript |
+| UI | Tailwind CSS 4, Radix UI, Lucide, Motion |
+| Charts | Recharts |
+| Backend | Express 5, TypeScript |
+| Database | PostgreSQL |
+| ORM | Prisma 7 |
+| Authentication | JWT, HTTP-only cookies, Argon2 |
+| AI | Google Gemini through `@google/genai` |
+| GitHub | GitHub REST API through `@octokit/rest` |
+| Email | Resend |
+| Validation | Zod |
+| Security headers | Helmet |
+| Testing | Vitest |
+
+---
+
+## 📁 Repository structure
+
+```text
+repomind-ai/
+├── src/
+│   ├── app/
+│   │   ├── (marketing)/          # Landing page
+│   │   ├── signin/               # Sign-in
+│   │   ├── signup/               # Sign-up
+│   │   ├── forgot-password/      # Password reset request
+│   │   ├── reset-password/       # Password reset
+│   │   ├── dashboard/
+│   │   │   ├── page.tsx          # Dashboard overview
+│   │   │   ├── repositories/     # Start repository analysis
+│   │   │   ├── analyses/         # History and detailed reports
+│   │   │   ├── security/         # Security overview
+│   │   │   └── settings/         # Profile and password settings
+│   │   └── api/[...path]/        # Server-side API proxy
+│   ├── components/
+│   │   ├── analysis/             # Progress, findings, and agent views
+│   │   ├── dashboard/            # Sidebar, topbar, metrics, navigation
+│   │   ├── auth/                 # Route guards
+│   │   └── ui/                   # Reusable interface components
+│   ├── hooks/                    # Analysis and responsive hooks
+│   ├── lib/                      # API client and utilities
+│   └── types/                    # Shared frontend types
+├── api/
+│   ├── prisma/
+│   │   ├── schema.prisma
+│   │   └── migrations/
+│   └── src/
+│       ├── ai/
+│       │   ├── agents/           # Specialized AI agents
+│       │   ├── providers/        # Gemini provider
+│       │   └── evaluation/       # Finding evaluation utilities
+│       ├── modules/
+│       │   ├── auth/
+│       │   ├── repository/
+│       │   ├── analysis/
+│       │   └── notifications/
+│       ├── middleware/
+│       ├── config/
+│       └── utils/
+├── next.config.ts
+├── package.json
+└── .env.example
+```
+
+---
+
+## 🚀 Getting started
+
+### Prerequisites
+
+- **Node.js 20 or newer**
+- **npm** (or npm-compatible tooling)
+- **PostgreSQL 14 or newer**
+- A **Google Gemini API key**
+- Optional: a **GitHub personal access token** for higher API limits
+- Optional: a **Resend API key** for password-reset emails
+
+### 1. Install frontend dependencies
+
+From the repository root:
+
+```bash
+npm install
+```
+
+### 2. Install backend dependencies
+
+```bash
+cd api
+npm install
+cd ..
+```
+
+### 3. Configure PostgreSQL
+
+Create a database and user, for example:
+
+```sql
+CREATE USER repomind WITH PASSWORD 'repomind_local_dev';
+CREATE DATABASE repomind OWNER repomind;
+```
+
+### 4. Configure the frontend
+
+Copy the example environment file:
+
+```bash
+cp .env.example .env.local
+```
+
+Set:
+
+```env
+API_URL=http://localhost:5001
+```
+
+### 5. Configure the backend
+
+Copy the backend example environment file:
+
+```bash
+cp api/.env.example api/.env
+```
+
+Update the values before starting:
+
+| Variable | Required | Description |
+|---|---:|---|
+| `PORT` | No | Express server port. Default: `5001` |
+| `NODE_ENV` | No | Use `development` locally or `production` when deployed |
+| `CLIENT_URL` | Yes | Frontend origin, for example `http://localhost:3000` |
+| `DATABASE_URL` | Yes | PostgreSQL connection string |
+| `JWT_SECRET` | Yes | Long random secret used for authentication |
+| `GEMINI_API_KEY` | Yes | Google Gemini API key |
+| `GEMINI_MODEL` | No | Gemini model name |
+| `GITHUB_TOKEN` | No | GitHub token for higher API limits |
+| `RESEND_API_KEY` | Password reset only | Resend API key |
+| `PASSWORD_RESET_FROM` | Password reset only | Verified Resend sender address |
+
+Example backend database URL:
+
+```env
+DATABASE_URL=postgresql://repomind:repomind_local_dev@localhost:5432/repomind?schema=public
+JWT_SECRET=replace_with_a_long_random_secret
+GEMINI_API_KEY=your_gemini_api_key
+GEMINI_MODEL=gemini-3.8-flash
+GITHUB_TOKEN=your_github_token
+```
+
+### 6. Generate the Prisma client and apply migrations
+
+```bash
+cd api
+npx prisma generate
+npx prisma migrate deploy
+cd ..
+```
+
+For local database schema changes during development, use:
+
+```bash
+cd api
+npx prisma migrate dev
+cd ..
+```
+
+### 7. Start both servers
+
+Run the backend from `api/`:
+
+```bash
+cd api
+npm run dev
+```
+
+In a second terminal, run the frontend from the repository root:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- Frontend: http://localhost:3000
+- Backend health check: http://localhost:5001/api/health
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+---
 
-## Learn More
+## 🧪 Available commands
 
-To learn more about Next.js, take a look at the following resources:
+### Frontend
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Command | Description |
+|---|---|
+| `npm run dev` | Start Next.js development server |
+| `npm run build` | Create a production frontend build |
+| `npm run start` | Start the production frontend server |
+| `npm run lint` | Run ESLint |
 
-You can check out [the Next.js GitBranch repository](https://GitBranch.com/vercel/next.js) - your feedback and contributions are welcome!
+### Backend
 
-## Deploy on Vercel
+Run these from `api/`:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+| Command | Description |
+|---|---|
+| `npm run dev` | Start Express with TypeScript hot reload |
+| `npm run build` | Compile TypeScript to `dist/` |
+| `npm run start` | Start the compiled API |
+| `npm test` | Run the Vitest test suite |
+| `npx prisma studio` | Open the Prisma database browser |
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+---
+
+## 🌐 API overview
+
+All frontend API calls use `/api/*`; the Next.js proxy forwards them to the Express backend.
+
+### Authentication
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `POST` | `/api/auth/signup` | Create an account |
+| `POST` | `/api/auth/login` | Sign in and set the auth cookie |
+| `GET` | `/api/auth/me` | Get the current authenticated user |
+| `POST` | `/api/auth/logout` | Clear the auth cookie |
+| `POST` | `/api/auth/change-password` | Change the authenticated user's password |
+| `POST` | `/api/auth/forgot-password` | Send a password-reset email |
+| `GET` | `/api/auth/validate-reset-token` | Validate a reset token |
+| `POST` | `/api/auth/reset-password` | Reset a password with a valid token |
+
+### Repositories and analysis
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `POST` | `/api/repositories/connect` | Validate and connect a repository |
+| `POST` | `/api/repositories/scan` | Scan repository metadata and source |
+| `POST` | `/api/analysis/analyze` | Queue a repository analysis |
+| `GET` | `/api/analysis` | Get recent saved analyses |
+| `GET` | `/api/analysis/:id` | Get one complete analysis report |
+| `GET` | `/api/analysis/security` | Get the security findings overview |
+| `GET` | `/api/analysis/jobs` | Get analysis jobs |
+| `GET` | `/api/analysis/jobs/:id` | Get one analysis job |
+
+### Notifications
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/api/notifications` | Get notifications and unread count |
+| `PATCH` | `/api/notifications/:id/read` | Mark one notification as read |
+| `PATCH` | `/api/notifications/read-all` | Mark all notifications as read |
+| `DELETE` | `/api/notifications` | Clear notifications |
+
+---
+
+## 🗄️ Database models
+
+The Prisma schema contains:
+
+- **User** — credentials, profile, token version, and owned records
+- **Analysis** — repository URL, status, health score, findings, and report JSON
+- **AnalysisJob** — queue state, progress, step, timing, error, and result link
+- **PasswordResetToken** — hashed reset token, expiration, and owner
+- **Notification** — user/job notification state and read status
+
+`ON DELETE CASCADE` removes dependent records for users and jobs; an analysis remains separate from a job unless the job is linked by `analysisId`.
+
+---
+
+## 📊 Report contents
+
+A completed repository report can include:
+
+- Repository name, description, URL, default branch, and scan statistics
+- Detected technology stack
+- Overall and per-agent status
+- Health score
+- Total findings and severity distribution
+- Architecture observations
+- Security vulnerabilities
+- Code-quality issues
+- UI/UX findings
+- Evidence for each finding
+- Confidence assessment
+- Verification state
+- Prioritized recommendations
+- Agent execution duration and status
+
+---
+
+## 🛡️ Security notes
+
+- Authentication cookies are HTTP-only and use `Secure` in production
+- Passwords are hashed with Argon2
+- JWT secrets should be long, random, and environment-specific
+- API requests are protected with Helmet and CORS configuration
+- Express responses are limited to a 1 MB JSON request body
+- Analysis and password-reset endpoints have rate limit middleware
+- GitHub repository URLs are validated server-side
+- Repository-source redaction utilities help prevent sensitive content leakage
+- Never commit real `.env`, database credentials, API keys, or tokens
+
+---
+
+## 🧭 Typical user flow
+
+```text
+Visit landing page
+       │
+       ▼
+Sign up or sign in
+       │
+       ▼
+Open repository dashboard
+       │
+       ▼
+Enter public GitHub URL
+       │
+       ▼
+Queue background analysis
+       │
+       ▼
+Follow live progress
+       │
+       ▼
+Open detailed report
+       │
+       ├── Review architecture
+       ├── Review code quality
+       ├── Review security findings
+       ├── Review UI/UX findings
+       └── Use remediation recommendations
+```
+
+---
+
+## 🏭 Production build
+
+### Build the backend
+
+```bash
+cd api
+npm run build
+npm start
+```
+
+### Build the frontend
+
+```bash
+npm run build
+npm start
+```
+
+In production, set `NODE_ENV=production`, `CLIENT_URL` to the deployed frontend origin, `API_URL` to the reachable backend URL, a secure `JWT_SECRET`, and a real PostgreSQL connection string.
+
+---
+
+## 🤝 Contributing
+
+1. Create a feature branch from the current development branch.
+2. Keep frontend changes in `src/` and backend changes in `api/src/`.
+3. Add or update Vitest coverage for behavior changes.
+4. Run frontend lint/build and backend tests/build before opening a pull request.
+5. Do not commit generated build folders, environment files, or secrets.
