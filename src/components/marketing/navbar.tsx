@@ -1,4 +1,3 @@
-
 "use client";
 
 import { motion } from "motion/react";
@@ -6,11 +5,26 @@ import { ArrowUpRight, GitBranch, Sparkles } from "lucide-react";
 
 const links = [
   { label: "Features", href: "#features" },
+  { label: "Why RepoMind", href: "#why-repomind" },
   { label: "How it works", href: "#workflow" },
-  { label: "Technology", href: "#technology" },
 ];
 
 export function Navbar() {
+  const handleNavigation = (
+    event: React.MouseEvent<HTMLAnchorElement>,
+    href: string,
+  ) => {
+    if (!href.startsWith("#")) return;
+
+    event.preventDefault();
+
+    const target = document.querySelector(href);
+
+    target?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+  };
   return (
     <motion.header
       initial={{ opacity: 0, y: -12 }}
@@ -37,6 +51,7 @@ export function Navbar() {
             <a
               key={link.label}
               href={link.href}
+              onClick={(event) => handleNavigation(event, link.href)}
               className="text-[13px] text-[#9c95a9] transition-colors duration-200 hover:text-white"
             >
               {link.label}

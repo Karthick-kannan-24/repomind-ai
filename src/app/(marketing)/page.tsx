@@ -1,10 +1,10 @@
-
 import { AmbientBackground } from "@/components/animations/ambient-background";
 import { Navbar } from "@/components/marketing/navbar";
 import { Hero } from "@/components/marketing/hero";
 import { Features } from "@/components/marketing/features";
 import { Workflow } from "@/components/marketing/workflow";
-import { GitBranch, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
+import { WhyRepoMind } from "@/components/marketing/why-repomind";
 
 export default function LandingPage() {
   return (
@@ -14,6 +14,7 @@ export default function LandingPage() {
       <Navbar />
       <Hero />
       <Features />
+      <WhyRepoMind />
       <Workflow />
 
       {/* Footer */}
@@ -31,16 +32,6 @@ export default function LandingPage() {
           <p className="text-xs text-[#797286]">
             AI-powered engineering intelligence for your codebase.
           </p>
-
-          <a
-            href="https://GitBranch.com"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-2 text-xs text-[#8c849a] transition hover:text-white"
-          >
-            <GitBranch size={15} />
-            GitBranch
-          </a>
         </div>
       </footer>
     </main>
