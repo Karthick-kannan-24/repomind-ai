@@ -27,6 +27,26 @@ interface ApiErrorResponse {
   message: string;
 }
 
+export interface AnalysisNotification {
+  id: string;
+  jobId: string;
+  type: "QUEUED" | "RUNNING" | "COMPLETED" | "FAILED";
+  repositoryName: string;
+  title: string;
+  message: string;
+  analysisId: string | null;
+  createdAt: string;
+  read: boolean;
+}
+
+export interface NotificationsResponse {
+  success: boolean;
+  data: {
+    notifications: AnalysisNotification[];
+    unreadCount: number;
+  };
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -169,14 +189,11 @@ export async function getSecurityOverview(): Promise<SecurityOverviewResponse> {
 export async function getAnalysisById(
   id: string,
 ): Promise<AnalysisDetailResponse> {
-  const response = await fetch(
-    `/api/analysis/${encodeURIComponent(id)}`,
-    {
-      method: "GET",
-      credentials: "include",
-      cache: "no-store",
-    },
-  );
+  const response = await fetch(`/api/analysis/${encodeURIComponent(id)}`, {
+    method: "GET",
+    credentials: "include",
+    cache: "no-store",
+  });
 
   const result = await response.json().catch(() => null);
 
@@ -209,17 +226,12 @@ export async function getAnalysisJobs(): Promise<AnalysisJobsResponse> {
   return result as AnalysisJobsResponse;
 }
 
-export async function getAnalysisJob(
-  id: string,
-): Promise<AnalysisJobResponse> {
-  const response = await fetch(
-    `/api/analysis/jobs/${encodeURIComponent(id)}`,
-    {
-      method: "GET",
-      credentials: "include",
-      cache: "no-store",
-    },
-  );
+export async function getAnalysisJob(id: string): Promise<AnalysisJobResponse> {
+  const response = await fetch(`/api/analysis/jobs/${encodeURIComponent(id)}`, {
+    method: "GET",
+    credentials: "include",
+    cache: "no-store",
+  });
 
   const result = await response.json().catch(() => null);
 
@@ -231,4 +243,71 @@ export async function getAnalysisJob(
   }
 
   return result as AnalysisJobResponse;
+}
+
+export async function getNotifications(): Promise<NotificationsResponse> {
+  const response = await fetch("/api/notifications", {
+    method: "GET",
+    credentials: "include",
+    cache: "no-store",
+  });
+
+  const result = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    throw new ApiError(
+      result?.message ?? "Failed to retrieve notifications.",
+      response.status,
+    );
+  }
+
+  return result as NotificationsResponse;
+}
+
+export async function markNotificationRead(id: string): Promise<void> {
+  const response = await fetch(
+    `/api/notifications/${encodeURIComponent(id)}/read`,
+    {
+      method: "PATCH",
+      credentials: "include",
+    },
+  );
+
+  if (!response.ok) {
+    const result = await response.json().catch(() => null);
+    throw new ApiError(
+      result?.message ?? "Failed to mark notification as read.",
+      response.status,
+    );
+  }
+}
+
+export async function markAllNotificationsRead(): Promise<void> {
+  const response = await fetch("/api/notifications/read-all", {
+    method: "PATCH",
+    credentials: "include",
+  });
+
+  if (!response.ok) {
+    const result = await response.json().catch(() => null);
+    throw new ApiError(
+      result?.message ?? "Failed to mark notifications as read.",
+      response.status,
+    );
+  }
+}
+
+export async function clearNotifications(): Promise<void> {
+  const response = await fetch("/api/notifications", {
+    method: "DELETE",
+    credentials: "include",
+  });
+
+  if (!response.ok) {
+    const result = await response.json().catch(() => null);
+    throw new ApiError(
+      result?.message ?? "Failed to clear notifications.",
+      response.status,
+    );
+  }
 }

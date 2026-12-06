@@ -5,6 +5,7 @@ import type { AuthenticatedRequest } from "../../middleware/auth.js";
 import { prisma } from "../../config/database.js";
 import type { DeduplicatedFinding } from "../../ai/finding-deduplicator.js";
 import { repositoryUrlSchema } from "../repository/repository.schema.js";
+import { createNotification } from "../notifications/notification.service.js";
 
 const MAX_CONCURRENT_ANALYSES = 2;
 const ANALYSIS_TIMEOUT_MS = 120_000;
@@ -191,6 +192,18 @@ export async function analyzeRepositoryController(
           currentStep: true,
           createdAt: true,
         },
+      });
+
+      const repositoryName = new URL(job.repositoryUrl).pathname
+        .replace(/\.git$/, "")
+        .replace(/^\/|\/$/g, "");
+
+      await createNotification(tx, {
+        userId: req.userId!,
+        jobId: job.id,
+        type: "QUEUED",
+        title: "Analysis queued",
+        message: `${repositoryName} has been added to your analysis queue.`,
       });
 
       return { type: "created" as const, job };
@@ -426,7 +439,6 @@ export async function getAnalysisHistoryController(
     return;
   }
 
-  
   try {
     const analyses = await prisma.analysis.findMany({
       where: {
@@ -468,14 +480,9 @@ export async function getAnalysisHistoryController(
 
         if (
           severity &&
-          Object.prototype.hasOwnProperty.call(
-            severityDistribution,
-            severity,
-          )
+          Object.prototype.hasOwnProperty.call(severityDistribution, severity)
         ) {
-          severityDistribution[
-            severity as keyof typeof severityDistribution
-          ]++;
+          severityDistribution[severity as keyof typeof severityDistribution]++;
         }
       }
 
@@ -503,7 +510,6 @@ export async function getAnalysisHistoryController(
       message: "Failed to retrieve analysis history.",
     });
   }
-
 }
 
 export async function getAnalysisByIdController(

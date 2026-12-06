@@ -15,6 +15,13 @@ enum AnalysisJobStatus {
   FAILED
 }
 
+enum NotificationType {
+  QUEUED
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
 model User {
   id           String     @id @default(uuid())
   username     String     @unique
@@ -26,6 +33,7 @@ model User {
   analyses     Analysis[]
   analysisJobs AnalysisJob[]
   passwordResetTokens PasswordResetToken[]
+  notifications Notification[]
 }
 
 model Analysis {
@@ -60,6 +68,7 @@ model AnalysisJob {
   updatedAt     DateTime          @updatedAt
   startedAt     DateTime?
   completedAt   DateTime?
+  notifications Notification[]
 
   user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   analysis Analysis? @relation(fields: [analysisId], references: [id], onDelete: SetNull)
@@ -79,4 +88,22 @@ model PasswordResetToken {
 
   @@index([userId])
   @@index([expiresAt])
+}
+
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String
+  jobId     String
+  type      NotificationType
+  title     String
+  message   String
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  user User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job  AnalysisJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, type])
+  @@index([userId, createdAt])
+  @@index([userId, readAt])
 }

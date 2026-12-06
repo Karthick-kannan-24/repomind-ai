@@ -1,9 +1,9 @@
-
 import { Prisma } from "../../generated/prisma/client.js";
 import { prisma } from "../../config/database.js";
 import { scanRepository } from "../repository/repository.service.js";
 import { repositoryUrlSchema } from "../repository/repository.schema.js";
 import { generateAnalysisReport } from "../../ai/analysis-report.js";
+import { createNotification } from "../notifications/notification.service.js";
 
 interface AnalyzeRepositoryOptions {
   jobId: string;
@@ -96,6 +96,14 @@ export async function analyzeRepository(
         errorMessage: null,
         completedAt: new Date(),
       },
+    });
+
+    await createNotification(tx, {
+      userId,
+      jobId,
+      type: "COMPLETED",
+      title: "Analysis completed",
+      message: `Analysis of ${scanResult.repository.fullName} has completed successfully.`,
     });
 
     return analysis;

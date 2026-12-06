@@ -6,6 +6,7 @@ import repositoryRoutes from "./modules/repository/repository.routes.js";
 import analysisRoutes from "./modules/analysis/analysis.routes.js";
 import cookieParser from "cookie-parser";
 import authRoutes from "./modules/auth/auth.routes.js";
+import notificationRoutes from "./modules/notifications/notification.routes.js";
 
 const app = express();
 
@@ -34,5 +35,6 @@ app.get("/api/health", (_req, res) => {
 app.use("/api/repositories", repositoryRoutes);
 app.use("/api/analysis", analysisRoutes);
 app.use("/api/auth", authRoutes);
+app.use("/api/notifications", notificationRoutes);
 
 export default app;

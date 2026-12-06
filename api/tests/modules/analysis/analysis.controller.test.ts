@@ -9,6 +9,7 @@ const {
   analysisFindManyMock,
   queryRawMock,
   transactionMock,
+  notificationUpsertMock,
 } = vi.hoisted(() => ({
   jobCreateMock: vi.fn(),
   jobFindManyMock: vi.fn(),
@@ -16,6 +17,7 @@ const {
   analysisFindManyMock: vi.fn(),
   queryRawMock: vi.fn(),
   transactionMock: vi.fn(),
+  notificationUpsertMock: vi.fn(),
 }));
 
 vi.mock("../../../src/config/database.js", () => ({
@@ -74,12 +76,17 @@ describe("Analysis Controller", () => {
 
     queryRawMock.mockResolvedValue([]);
 
+    notificationUpsertMock.mockResolvedValue({});
+
     transactionMock.mockImplementation(async (callback) =>
       callback({
         $queryRaw: queryRawMock,
         analysisJob: {
           findMany: jobFindManyMock,
           create: jobCreateMock,
+        },
+        notification: {
+          upsert: notificationUpsertMock,
         },
       }),
     );

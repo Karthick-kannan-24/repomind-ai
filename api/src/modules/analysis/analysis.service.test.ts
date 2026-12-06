@@ -4,12 +4,14 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 const {
   prismaCreateMock,
   prismaAnalysisJobUpdateMock,
+  prismaNotificationUpsertMock,
   prismaTransactionMock,
   scanRepositoryMock,
   generateAnalysisReportMock,
 } = vi.hoisted(() => ({
   prismaCreateMock: vi.fn(),
   prismaAnalysisJobUpdateMock: vi.fn(),
+  prismaNotificationUpsertMock: vi.fn(),
   prismaTransactionMock: vi.fn(),
   scanRepositoryMock: vi.fn(),
   generateAnalysisReportMock: vi.fn(),
@@ -71,6 +73,7 @@ describe("Analysis Service", () => {
     });
 
     prismaAnalysisJobUpdateMock.mockResolvedValue({});
+    prismaNotificationUpsertMock.mockResolvedValue({});
 
     prismaTransactionMock.mockImplementation(async (callback) => {
       return callback({
@@ -79,6 +82,9 @@ describe("Analysis Service", () => {
         },
         analysisJob: {
           update: prismaAnalysisJobUpdateMock,
+        },
+        notification: {
+          upsert: prismaNotificationUpsertMock,
         },
       });
     });
@@ -138,5 +144,7 @@ describe("Analysis Service", () => {
         }),
       }),
     );
+
+    expect(prismaNotificationUpsertMock).toHaveBeenCalledOnce();
   });
 });

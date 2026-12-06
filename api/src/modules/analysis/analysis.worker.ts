@@ -1,6 +1,6 @@
-
 import { prisma } from "../../config/database.js";
 import { analyzeRepository } from "./analysis.service.js";
+import { createNotification } from "../notifications/notification.service.js";
 
 const MAX_CONCURRENT_ANALYSES = 2;
 const WORKER_POLL_INTERVAL_MS = 2_000;
@@ -35,22 +35,48 @@ async function processJob(jobId: string): Promise<void> {
     console.error("[Analysis Worker] Job failed:", jobId, error);
 
     try {
-      await prisma.analysisJob.updateMany({
-        where: {
-          id: jobId,
-          status: "RUNNING",
-        },
-        data: {
-          status: "FAILED",
-          currentStep: "Analysis failed",
-          errorMessage:
-            error instanceof Error &&
-            (error.name === "TimeoutError" ||
-              error.name === "AbortError")
-              ? "Analysis timed out. Please try again."
-              : "Repository analysis failed. Please try again.",
-          completedAt: new Date(),
-        },
+      await prisma.$transaction(async (tx) => {
+        const result = await tx.analysisJob.updateMany({
+          where: {
+            id: jobId,
+            status: "RUNNING",
+          },
+          data: {
+            status: "FAILED",
+            currentStep: "Analysis failed",
+            errorMessage:
+              error instanceof Error &&
+              (error.name === "TimeoutError" || error.name === "AbortError")
+                ? "Analysis timed out. Please try again."
+                : "Repository analysis failed. Please try again.",
+            completedAt: new Date(),
+          },
+        });
+
+        if (result.count !== 1) return;
+
+        const job = await tx.analysisJob.findUnique({
+          where: { id: jobId },
+          select: {
+            userId: true,
+            repositoryName: true,
+            repositoryUrl: true,
+          },
+        });
+
+        if (!job) return;
+
+        const repositoryName =
+          job.repositoryName ??
+          new URL(job.repositoryUrl).pathname.replace(/^\/|\/$/g, "");
+
+        await createNotification(tx, {
+          userId: job.userId,
+          jobId,
+          type: "FAILED",
+          title: "Analysis failed",
+          message: `Analysis of ${repositoryName} failed. Please try again.`,
+        });
       });
     } catch (updateError) {
       console.error(
@@ -79,21 +105,51 @@ async function dispatchPendingJobs(): Promise<void> {
 
       if (!pendingJob) break;
 
-      const claimed = await prisma.analysisJob.updateMany({
-        where: {
-          id: pendingJob.id,
-          status: "PENDING",
-        },
-        data: {
-          status: "RUNNING",
-          progress: 2,
-          currentStep: "Starting analysis",
-          startedAt: new Date(),
-          errorMessage: null,
-        },
+      const claimed = await prisma.$transaction(async (tx) => {
+        const result = await tx.analysisJob.updateMany({
+          where: {
+            id: pendingJob.id,
+            status: "PENDING",
+          },
+          data: {
+            status: "RUNNING",
+            progress: 2,
+            currentStep: "Starting analysis",
+            startedAt: new Date(),
+            errorMessage: null,
+          },
+        });
+
+        if (result.count !== 1) return false;
+
+        const job = await tx.analysisJob.findUnique({
+          where: { id: pendingJob.id },
+          select: {
+            id: true,
+            userId: true,
+            repositoryName: true,
+            repositoryUrl: true,
+          },
+        });
+
+        if (job) {
+          const repositoryName =
+            job.repositoryName ??
+            new URL(job.repositoryUrl).pathname.replace(/^\/|\/$/g, "");
+
+          await createNotification(tx, {
+            userId: job.userId,
+            jobId: job.id,
+            type: "RUNNING",
+            title: "Analysis started",
+            message: `Analysis of ${repositoryName} has started.`,
+          });
+        }
+
+        return true;
       });
 
-      if (claimed.count !== 1) continue;
+      if (!claimed) continue;
 
       activeAnalyses++;
 
