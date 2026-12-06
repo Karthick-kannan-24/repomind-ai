@@ -9,6 +9,8 @@ import authRoutes from "./modules/auth/auth.routes.js";
 
 const app = express();
 
+app.set("trust proxy", 1);
+
 app.use(helmet());
 
 app.use(

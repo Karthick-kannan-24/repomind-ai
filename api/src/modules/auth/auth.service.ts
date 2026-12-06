@@ -1,27 +1,42 @@
+
 import { prisma } from "../../config/database.js";
 import { hashPassword, verifyPassword } from "../../utils/password.js";
-import { changePasswordSchema } from "./auth.schema.js";
 
-export async function signupUser(email: string, password: string) {
+export async function signupUser(
+  username: string,
+  email: string,
+  password: string,
+) {
+  const normalizedUsername = username.trim().toLowerCase();
   const normalizedEmail = email.trim().toLowerCase();
 
-  const existingUser = await prisma.user.findUnique({
+  const existingEmail = await prisma.user.findUnique({
     where: { email: normalizedEmail },
   });
 
-  if (existingUser) {
+  if (existingEmail) {
     throw new Error("EMAIL_ALREADY_EXISTS");
+  }
+
+  const existingUsername = await prisma.user.findUnique({
+    where: { username: normalizedUsername },
+  });
+
+  if (existingUsername) {
+    throw new Error("USERNAME_ALREADY_EXISTS");
   }
 
   const passwordHash = await hashPassword(password);
 
   return prisma.user.create({
     data: {
+      username: normalizedUsername,
       email: normalizedEmail,
       passwordHash,
     },
     select: {
       id: true,
+      username: true,
       email: true,
       createdAt: true,
       tokenVersion: true,
@@ -48,6 +63,7 @@ export async function loginUser(email: string, password: string) {
 
   return {
     id: user.id,
+    username: user.username,
     email: user.email,
     createdAt: user.createdAt,
     tokenVersion: user.tokenVersion,

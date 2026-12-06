@@ -426,6 +426,7 @@ export async function getAnalysisHistoryController(
     return;
   }
 
+  
   try {
     const analyses = await prisma.analysis.findMany({
       where: {
@@ -439,6 +440,7 @@ export async function getAnalysisHistoryController(
         healthScore: true,
         totalFindings: true,
         createdAt: true,
+        report: true,
       },
       orderBy: {
         createdAt: "desc",
@@ -446,9 +448,52 @@ export async function getAnalysisHistoryController(
       take: 20,
     });
 
+    const data = analyses.map((analysis) => {
+      const report = analysis.report as unknown as {
+        analysis?: {
+          findings?: Array<{ severity?: string }>;
+        };
+      };
+
+      const severityDistribution = {
+        critical: 0,
+        high: 0,
+        medium: 0,
+        low: 0,
+        info: 0,
+      };
+
+      for (const finding of report.analysis?.findings ?? []) {
+        const severity = finding.severity?.toLowerCase();
+
+        if (
+          severity &&
+          Object.prototype.hasOwnProperty.call(
+            severityDistribution,
+            severity,
+          )
+        ) {
+          severityDistribution[
+            severity as keyof typeof severityDistribution
+          ]++;
+        }
+      }
+
+      return {
+        id: analysis.id,
+        repositoryName: analysis.repositoryName,
+        repositoryUrl: analysis.repositoryUrl,
+        status: analysis.status,
+        healthScore: analysis.healthScore,
+        totalFindings: analysis.totalFindings,
+        createdAt: analysis.createdAt,
+        severityDistribution,
+      };
+    });
+
     res.status(200).json({
       success: true,
-      data: analyses,
+      data,
     });
   } catch (error) {
     console.error("Analysis history error:", error);
@@ -458,6 +503,7 @@ export async function getAnalysisHistoryController(
       message: "Failed to retrieve analysis history.",
     });
   }
+
 }
 
 export async function getAnalysisByIdController(

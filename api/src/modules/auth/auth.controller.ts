@@ -11,6 +11,16 @@ import {
   authCookieOptions,
 } from "../../config/auth-cookie.js";
 import { prisma } from "../../config/database.js";
+import {
+  forgotPasswordSchema,
+  resetPasswordSchema,
+} from "./auth.schema.js";
+
+import {
+  requestPasswordReset,
+  resetUserPassword,
+  validatePasswordResetToken,
+} from "./password-reset.service.js";
 
 export async function signup(req: Request, res: Response) {
   const validation = signupSchema.safeParse(req.body);
@@ -24,6 +34,7 @@ export async function signup(req: Request, res: Response) {
 
   try {
     const user = await signupUser(
+      validation.data.username,
       validation.data.email,
       validation.data.password,
     );
@@ -36,6 +47,12 @@ export async function signup(req: Request, res: Response) {
       user,
     });
   } catch (error) {
+    if (error instanceof Error && error.message === "USERNAME_ALREADY_EXISTS") {
+      return res.status(409).json({
+        success: false,
+        error: "This username is already taken",
+      });
+    }
     if (error instanceof Error && error.message === "EMAIL_ALREADY_EXISTS") {
       return res.status(409).json({
         success: false,
@@ -103,6 +120,7 @@ export async function getCurrentUser(req: Request, res: Response) {
     select: {
       id: true,
       email: true,
+      username: true,
       createdAt: true,
     },
   });
@@ -189,6 +207,105 @@ export async function changePassword(req: Request, res: Response) {
     return res.status(500).json({
       success: false,
       error: "Unable to change password",
+    });
+  }
+}
+
+
+export async function forgotPassword(req: Request, res: Response) {
+  const validation = forgotPasswordSchema.safeParse(req.body);
+
+  if (!validation.success) {
+    return res.status(400).json({
+      success: false,
+      error: validation.error.issues[0]?.message ?? "Invalid input",
+    });
+  }
+
+  try {
+    await requestPasswordReset(validation.data.email);
+  } catch (error) {
+    console.error("Password reset request failed:", error);
+  }
+
+  return res.status(200).json({
+    success: true,
+    message:
+      "If an account exists with that email, a password reset link has been sent.",
+  });
+}
+
+export async function resetPassword(req: Request, res: Response) {
+  const validation = resetPasswordSchema.safeParse(req.body);
+
+  if (!validation.success) {
+    return res.status(400).json({
+      success: false,
+      error: validation.error.issues[0]?.message ?? "Invalid input",
+    });
+  }
+
+  try {
+    await resetUserPassword(
+      validation.data.token,
+      validation.data.newPassword,
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Password reset successfully. Please sign in again.",
+    });
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      error.message === "INVALID_OR_EXPIRED_RESET_TOKEN"
+    ) {
+      return res.status(400).json({
+        success: false,
+        error: "This password reset link is invalid or has expired.",
+      });
+    }
+
+    console.error("Password reset failed:", error);
+
+    return res.status(500).json({
+      success: false,
+      error: "Unable to reset password. Please try again.",
+    });
+  }
+}
+
+export async function validateResetToken(req: Request, res: Response) {
+  const token =
+    typeof req.query.token === "string" ? req.query.token : "";
+
+  if (!token || token.length > 256) {
+    return res.status(400).json({
+      success: false,
+      error: "This password reset link is invalid or has expired.",
+    });
+  }
+
+  try {
+    const isValid = await validatePasswordResetToken(token);
+
+    if (!isValid) {
+      return res.status(400).json({
+        success: false,
+        error: "This password reset link is invalid or has expired.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      valid: true,
+    });
+  } catch (error) {
+    console.error("Reset token validation failed:", error);
+
+    return res.status(500).json({
+      success: false,
+      error: "Unable to validate reset link. Please try again.",
     });
   }
 }
