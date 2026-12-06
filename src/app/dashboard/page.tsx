@@ -16,6 +16,18 @@ import {
   AlertCircle,
   Eye,
 } from "lucide-react";
+import {
+  ResponsiveContainer,
+  PieChart,
+  Pie,
+  Cell,
+  Tooltip,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+} from "recharts";
 import Link from "next/link";
 
 import { AppSidebar } from "@/components/dashboard/app-sidebar";
@@ -85,9 +97,9 @@ export default function DashboardPage() {
     }
   }, []);
 
- useEffect(() => {
-  void loadDashboard();
-}, [loadDashboard]);
+  useEffect(() => {
+    void loadDashboard();
+  }, [loadDashboard]);
 
   const uniqueRepositories = useMemo(() => {
     const repositories = new Map<string, AnalysisHistoryItem>();
@@ -132,37 +144,92 @@ export default function DashboardPage() {
       )
     : null;
 
- const metrics = [
-  {
-    title: "Repositories analyzed",
-    value: loading || error ? "—" : uniqueRepositories.length,
-    description: "Unique repositories in latest 20 reports",
-    icon: GitBranch,
-  },
-  {
-    title: "Issues identified",
-    value: loading || error ? "—" : totalFindings,
-    description: "Findings in latest 20 reports",
-    icon: ShieldAlert,
-  },
-  {
-    title: "Average health score",
-    value:
-      loading || error
-        ? "—"
-        : averageHealth !== null
-          ? `${averageHealth}/100`
-          : "—",
-    description: "Across scored reports in latest 20",
-    icon: Activity,
-  },
-  {
-    title: "Analyses completed",
-    value: loading || error ? "—" : completedCount,
-    description: "Completed in latest 20 reports",
-    icon: Clock,
-  },
-];
+  const severityData = useMemo(() => {
+    const totals = {
+      Critical: 0,
+      High: 0,
+      Medium: 0,
+      Low: 0,
+      Info: 0,
+    };
+
+    for (const analysis of analyses) {
+      if (analysis.status !== "completed") continue;
+
+      for (const [severity, count] of Object.entries(
+        analysis.severityDistribution,
+      )) {
+        const key = severity.charAt(0).toUpperCase() + severity.slice(1);
+
+        if (key in totals) {
+          totals[key as keyof typeof totals] += count;
+        }
+      }
+    }
+
+    return Object.entries(totals)
+      .map(([name, value]) => ({ name, value }))
+      .filter((item) => item.value > 0);
+  }, [analyses]);
+
+  const healthChartData = useMemo(
+    () =>
+      [...uniqueRepositories]
+        .filter(
+          (repository) =>
+            repository.status === "completed" &&
+            repository.healthScore !== null,
+        )
+        .slice(0, 8)
+        .reverse()
+        .map((repository) => ({
+          name:
+            repository.repositoryName.split("/").pop() ??
+            repository.repositoryName,
+          health: repository.healthScore ?? 0,
+        })),
+    [uniqueRepositories],
+  );
+
+  const severityColors = [
+    "#EF646C",
+    "#E99A65",
+    "#E4C36A",
+    "#8BA9D9",
+    "#A78BFA",
+  ];
+
+  const metrics = [
+    {
+      title: "Repositories analyzed",
+      value: loading || error ? "—" : uniqueRepositories.length,
+      description: "Unique repositories in latest 20 reports",
+      icon: GitBranch,
+    },
+    {
+      title: "Issues identified",
+      value: loading || error ? "—" : totalFindings,
+      description: "Findings in latest 20 reports",
+      icon: ShieldAlert,
+    },
+    {
+      title: "Average health score",
+      value:
+        loading || error
+          ? "—"
+          : averageHealth !== null
+            ? `${averageHealth}/100`
+            : "—",
+      description: "Across scored reports in latest 20",
+      icon: Activity,
+    },
+    {
+      title: "Analyses completed",
+      value: loading || error ? "—" : completedCount,
+      description: "Completed in latest 20 reports",
+      icon: Clock,
+    },
+  ];
 
   return (
     <div className="min-h-screen bg-[#0B0910] text-[#F4F1F8]">
@@ -271,6 +338,142 @@ export default function DashboardPage() {
               {metrics.map((metric, index) => (
                 <MetricCard key={metric.title} {...metric} index={index} />
               ))}
+            </div>
+          </section>
+
+          {/* Analysis charts */}
+          <section className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+            {/* Severity distribution pie chart */}
+            <div className="rounded-2xl border border-[#2B2535] bg-[#15121B] p-5">
+              <div className="mb-5">
+                <h2 className="text-sm font-medium text-[#F4F1F8]">
+                  Finding severity
+                </h2>
+                <p className="mt-1 text-xs text-[#80778F]">
+                  Distribution across your completed analyses
+                </p>
+              </div>
+
+              {loading ? (
+                <div className="h-[260px] animate-pulse rounded-xl bg-[#211B2C]" />
+              ) : severityData.length === 0 ? (
+                <div className="flex h-[260px] items-center justify-center text-xs text-[#80778F]">
+                  No finding data available yet
+                </div>
+              ) : (
+                <div className="flex flex-col items-center gap-5 sm:flex-row">
+                  <div className="h-[240px] w-full min-w-0 sm:flex-1">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie
+                          data={severityData}
+                          dataKey="value"
+                          nameKey="name"
+                          cx="50%"
+                          cy="50%"
+                          innerRadius={58}
+                          outerRadius={88}
+                          paddingAngle={3}
+                        >
+                          {severityData.map((entry, index) => (
+                            <Cell
+                              key={entry.name}
+                              fill={severityColors[index]}
+                            />
+                          ))}
+                        </Pie>
+                        <Tooltip
+                          contentStyle={{
+                            backgroundColor: "#211B2C",
+                            border: "1px solid #403354",
+                            borderRadius: 12,
+                            color: "#F4F1F8",
+                          }}
+                        />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  </div>
+
+                  <div className="flex flex-wrap justify-center gap-x-4 gap-y-3 sm:flex-col sm:justify-start">
+                    {severityData.map((item, index) => (
+                      <div key={item.name} className="flex items-center gap-2">
+                        <span
+                          className="h-2.5 w-2.5 rounded-full"
+                          style={{ backgroundColor: severityColors[index] }}
+                        />
+                        <span className="text-xs text-[#A9A0B8]">
+                          {item.name}
+                        </span>
+                        <span className="text-xs font-medium text-[#F4F1F8]">
+                          {item.value}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Repository health bar chart */}
+            <div className="rounded-2xl border border-[#2B2535] bg-[#15121B] p-5">
+              <div className="mb-5">
+                <h2 className="text-sm font-medium text-[#F4F1F8]">
+                  Repository health
+                </h2>
+                <p className="mt-1 text-xs text-[#80778F]">
+                  Latest health score for each analyzed repository
+                </p>
+              </div>
+
+              {loading ? (
+                <div className="h-[260px] animate-pulse rounded-xl bg-[#211B2C]" />
+              ) : healthChartData.length === 0 ? (
+                <div className="flex h-[260px] items-center justify-center text-xs text-[#80778F]">
+                  No completed repository scores available yet
+                </div>
+              ) : (
+                <ResponsiveContainer width="100%" height={260}>
+                  <BarChart
+                    data={healthChartData}
+                    margin={{ top: 8, right: 8, left: -20, bottom: 8 }}
+                  >
+                    <CartesianGrid
+                      stroke="#352D40"
+                      strokeDasharray="3 3"
+                      vertical={false}
+                    />
+                    <XAxis
+                      dataKey="name"
+                      tick={{ fill: "#80778F", fontSize: 11 }}
+                      axisLine={{ stroke: "#403354" }}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      domain={[0, 100]}
+                      tick={{ fill: "#80778F", fontSize: 11 }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <Tooltip
+                      cursor={{ fill: "#2B2535", opacity: 0.5 }}
+                      contentStyle={{
+                        backgroundColor: "#211B2C",
+                        border: "1px solid #403354",
+                        borderRadius: 12,
+                        color: "#F4F1F8",
+                      }}
+                      formatter={(value) => [`${value}/100`, "Health score"]}
+                    />
+                    <Bar
+                      dataKey="health"
+                      name="Health score"
+                      fill="#A78BFA"
+                      radius={[6, 6, 0, 0]}
+                      maxBarSize={48}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              )}
             </div>
           </section>
 

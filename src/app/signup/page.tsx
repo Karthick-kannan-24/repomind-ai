@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -11,6 +12,7 @@ import { GuestGuard } from "@/components/auth/guest-guard";
 export default function SignupPage() {
   const router = useRouter();
 
+  const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -20,6 +22,15 @@ export default function SignupPage() {
   async function handleSignup(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+
+    const normalizedUsername = username.trim();
+
+    if (!/^[a-zA-Z0-9_]{3,30}$/.test(normalizedUsername)) {
+      setError(
+        "Username must be 3–30 characters and contain only letters, numbers, and underscores.",
+      );
+      return;
+    }
 
     if (password.length < 8) {
       setError("Password must be at least 8 characters.");
@@ -34,7 +45,7 @@ export default function SignupPage() {
     setIsLoading(true);
 
     try {
-      await signupUser(email, password);
+      await signupUser(normalizedUsername, email, password);
       router.replace("/dashboard");
     } catch (err) {
       setError(
@@ -78,10 +89,29 @@ export default function SignupPage() {
 
             <form onSubmit={handleSignup} className="space-y-5">
               <div>
-                <label
-                  htmlFor="email"
-                  className="mb-2 block text-sm text-[#c5bdcf]"
-                >
+                <label htmlFor="username" className="mb-2 block text-sm text-[#c5bdcf]">
+                  Username
+                </label>
+                <input
+                  id="username"
+                  type="text"
+                  autoComplete="username"
+                  required
+                  minLength={3}
+                  maxLength={30}
+                  pattern="[A-Za-z0-9_]+"
+                  value={username}
+                  onChange={(event) => setUsername(event.target.value)}
+                  placeholder="e.g. karthick_dev"
+                  className="h-12 w-full rounded-lg border border-white/10 bg-[#0B0910] px-4 text-sm outline-none transition focus:border-[#7955d9]"
+                />
+                <p className="mt-2 text-xs text-[#716a7d]">
+                  3–30 characters. Letters, numbers, and underscores only.
+                </p>
+              </div>
+
+              <div>
+                <label htmlFor="email" className="mb-2 block text-sm text-[#c5bdcf]">
                   Email address
                 </label>
                 <input
@@ -98,10 +128,7 @@ export default function SignupPage() {
               </div>
 
               <div>
-                <label
-                  htmlFor="password"
-                  className="mb-2 block text-sm text-[#c5bdcf]"
-                >
+                <label htmlFor="password" className="mb-2 block text-sm text-[#c5bdcf]">
                   Password
                 </label>
                 <input
@@ -119,10 +146,7 @@ export default function SignupPage() {
               </div>
 
               <div>
-                <label
-                  htmlFor="confirmPassword"
-                  className="mb-2 block text-sm text-[#c5bdcf]"
-                >
+                <label htmlFor="confirmPassword" className="mb-2 block text-sm text-[#c5bdcf]">
                   Confirm password
                 </label>
                 <input

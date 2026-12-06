@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from "react";
@@ -43,7 +42,10 @@ export default function SigninPage() {
         <div className="pointer-events-none absolute -bottom-40 -right-40 size-96 rounded-full bg-[#7955D9]/10 blur-[120px]" />
 
         <div className="relative w-full max-w-[440px]">
-          <Link href="/" className="mb-10 flex items-center justify-center gap-3">
+          <Link
+            href="/"
+            className="mb-10 flex items-center justify-center gap-3"
+          >
             <span className="flex size-10 items-center justify-center rounded-xl bg-[#7955d9]">
               <Sparkles size={19} />
             </span>
@@ -64,7 +66,10 @@ export default function SigninPage() {
 
             <form onSubmit={handleSignin} className="space-y-5">
               <div>
-                <label htmlFor="email" className="mb-2 block text-sm text-[#c5bdcf]">
+                <label
+                  htmlFor="email"
+                  className="mb-2 block text-sm text-[#c5bdcf]"
+                >
                   Email address
                 </label>
                 <input
@@ -81,7 +86,10 @@ export default function SigninPage() {
               </div>
 
               <div>
-                <label htmlFor="password" className="mb-2 block text-sm text-[#c5bdcf]">
+                <label
+                  htmlFor="password"
+                  className="mb-2 block text-sm text-[#c5bdcf]"
+                >
                   Password
                 </label>
                 <input
@@ -97,8 +105,20 @@ export default function SigninPage() {
                 />
               </div>
 
+              <div className="-mt-2 flex justify-end">
+                <Link
+                  href="/forgot-password"
+                  className="text-sm font-medium text-[#b49bf5] transition hover:text-white"
+                >
+                  Forgot password?
+                </Link>
+              </div>
+
               {error && (
-                <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-sm text-red-400">
+                <p
+                  role="alert"
+                  className="rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-sm text-red-400"
+                >
                   {error}
                 </p>
               )}
@@ -124,7 +144,10 @@ export default function SigninPage() {
 
             <p className="mt-7 text-center text-sm text-[#9c95a9]">
               Don't have an account?{" "}
-              <Link href="/signup" className="font-medium text-[#b49bf5] hover:text-white">
+              <Link
+                href="/signup"
+                className="font-medium text-[#b49bf5] hover:text-white"
+              >
                 Sign up
               </Link>
             </p>

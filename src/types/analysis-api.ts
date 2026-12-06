@@ -168,6 +168,13 @@ export interface AnalysisHistoryItem {
   healthScore: number | null;
   totalFindings: number;
   createdAt: string;
+  severityDistribution: {
+    critical: number;
+    high: number;
+    medium: number;
+    low: number;
+    info: number;
+  };
 }
 
 export interface AnalysisHistoryResponse {

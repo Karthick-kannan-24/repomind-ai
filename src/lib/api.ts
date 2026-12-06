@@ -11,6 +11,7 @@ import type {
 export interface AuthUser {
   id: string;
   email: string;
+  username: string;
   createdAt: string;
 }
 
@@ -86,8 +87,8 @@ async function authRequest(
   return result as AuthResponse;
 }
 
-export function signupUser(email: string, password: string) {
-  return authRequest("signup", "POST", { email, password });
+export function signupUser(username: string, email: string, password: string) {
+  return authRequest("signup", "POST", { username, email, password });
 }
 
 export function signinUser(email: string, password: string) {
@@ -107,6 +108,24 @@ export function changePassword(currentPassword: string, newPassword: string) {
     currentPassword,
     newPassword,
   });
+}
+
+export function forgotPassword(email: string) {
+  return authRequest("forgot-password", "POST", { email });
+}
+
+export function resetPassword(token: string, newPassword: string) {
+  return authRequest("reset-password", "POST", {
+    token,
+    newPassword,
+  });
+}
+
+export function validateResetToken(token: string) {
+  return authRequest(
+    `validate-reset-token?token=${encodeURIComponent(token)}`,
+    "GET",
+  );
 }
 
 export async function getAnalysisHistory(): Promise<AnalysisHistoryResponse> {
