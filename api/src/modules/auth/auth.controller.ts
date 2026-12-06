@@ -212,6 +212,7 @@ export async function changePassword(req: Request, res: Response) {
 }
 
 
+
 export async function forgotPassword(req: Request, res: Response) {
   const validation = forgotPasswordSchema.safeParse(req.body);
 
@@ -224,15 +225,21 @@ export async function forgotPassword(req: Request, res: Response) {
 
   try {
     await requestPasswordReset(validation.data.email);
-  } catch (error) {
-    console.error("Password reset request failed:", error);
-  }
 
-  return res.status(200).json({
-    success: true,
-    message:
-      "If an account exists with that email, a password reset link has been sent.",
-  });
+    return res.status(200).json({
+      success: true,
+      message:
+        "If an account exists with this email, a password reset link will be sent.",
+    });
+    } catch (error) {
+    console.error("Password reset request failed:", error);
+
+    return res.status(200).json({
+      success: true,
+      message:
+        "If an account exists with this email, a password reset link will be sent.",
+    });
+  }
 }
 
 export async function resetPassword(req: Request, res: Response) {

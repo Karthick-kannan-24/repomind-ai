@@ -5,32 +5,57 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
 import { forgotPassword, ApiError } from "@/lib/api";
+import { useToast } from "@/components/ui/toast-provider";
 import { Sparkles, ArrowRight, Loader2, MailCheck } from "lucide-react";
 
 export default function ForgotPasswordPage() {
+  const { showSuccess, showError } = useToast();
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError("");
-    setIsLoading(true);
 
-    try {
-      await forgotPassword(email.trim());
-      setIsSubmitted(true);
-    } catch (err) {
-      setError(
-        err instanceof ApiError
-          ? err.message
-          : "Unable to process your request. Please try again.",
-      );
-    } finally {
-      setIsLoading(false);
-    }
+async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  event.preventDefault();
+  setError("");
+
+  const trimmedEmail = email.trim();
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+  if (!trimmedEmail) {
+    const message = "Please enter your email address.";
+    setError(message);
+    showError(message);
+    return;
   }
+
+  if (!emailRegex.test(trimmedEmail) || trimmedEmail.length > 254) {
+    const message = "Please enter a valid email address.";
+    setError(message);
+    showError(message);
+    return;
+  }
+
+  setIsLoading(true);
+
+  try {
+    await forgotPassword(trimmedEmail);
+    setIsSubmitted(true);
+    showSuccess("If your account exists, a password reset link is on its way.");
+  } catch (err) {
+    const message =
+      err instanceof ApiError
+        ? err.message
+        : "Unable to process your request. Please try again.";
+
+    setError(message);
+    showError(message);
+  } finally {
+    setIsLoading(false);
+  }
+}
+
 
   return (
     <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#0B0910] px-5 py-12 text-[#F4F1F8]">
@@ -59,8 +84,9 @@ export default function ForgotPasswordPage() {
               </h1>
 
               <p className="mt-3 text-sm leading-6 text-[#9c95a9]">
-                If an account exists with <span className="text-[#F4F1F8]">{email}</span>,
-                you will receive a password reset link shortly.
+                If an account exists with{" "}
+                <span className="text-[#F4F1F8]">{email}</span>, you will receive
+                a password reset link shortly.
               </p>
 
               <p className="mt-3 text-xs text-[#716a7d]">
@@ -89,7 +115,10 @@ export default function ForgotPasswordPage() {
 
               <form onSubmit={handleSubmit} className="space-y-5">
                 <div>
-                  <label htmlFor="email" className="mb-2 block text-sm text-[#c5bdcf]">
+                  <label
+                    htmlFor="email"
+                    className="mb-2 block text-sm text-[#c5bdcf]"
+                  >
                     Email address
                   </label>
                   <input
@@ -106,7 +135,10 @@ export default function ForgotPasswordPage() {
                 </div>
 
                 {error && (
-                  <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-sm text-red-400">
+                  <p
+                    role="alert"
+                    className="rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-sm text-red-400"
+                  >
                     {error}
                   </p>
                 )}
@@ -132,7 +164,10 @@ export default function ForgotPasswordPage() {
 
               <p className="mt-7 text-center text-sm text-[#9c95a9]">
                 Remember your password?{" "}
-                <Link href="/signin" className="font-medium text-[#b49bf5] hover:text-white">
+                <Link
+                  href="/signin"
+                  className="font-medium text-[#b49bf5] hover:text-white"
+                >
                   Sign in
                 </Link>
               </p>

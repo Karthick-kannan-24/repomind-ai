@@ -17,7 +17,7 @@ export async function requestPasswordReset(email: string) {
     select: { id: true, email: true, username: true },
   });
 
-  if (!user) return;
+  if (!user) return false;
 
   const rawToken = randomBytes(32).toString("hex");
   const tokenHash = hashResetToken(rawToken);
@@ -71,6 +71,8 @@ export async function requestPasswordReset(email: string) {
     console.error("Resend email error:", error);
     throw new Error("PASSWORD_RESET_EMAIL_SEND_FAILED");
   }
+
+  return true;
 }
 
 export async function validatePasswordResetToken(token: string) {

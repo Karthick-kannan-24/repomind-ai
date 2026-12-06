@@ -23,6 +23,7 @@ import { Topbar } from "@/components/dashboard/topbar";
 import { MobileNav } from "@/components/dashboard/mobile-nav";
 import { ApiError, changePassword, getCurrentUser } from "@/lib/api";
 import type { AuthUser } from "@/lib/api";
+import { useToast } from "@/components/ui/toast-provider";
 
 function formatDate(date: string) {
   const value = new Date(date);
@@ -89,6 +90,8 @@ function PasswordField({
 export default function SettingsPage() {
   const router = useRouter();
 
+  const { showSuccess, showError } = useToast();
+
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [accountError, setAccountError] = useState("");
@@ -138,6 +141,12 @@ export default function SettingsPage() {
             ? error.message
             : "Unable to load account information.",
         );
+
+        showError(
+          error instanceof Error
+            ? error.message
+            : "Unable to load account information.",
+        );
       } finally {
         if (active) {
           setIsLoading(false);
@@ -160,64 +169,80 @@ export default function SettingsPage() {
     };
   }, []);
 
-  async function handleChangePassword(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
 
-    setPasswordError("");
-    setPasswordSuccess("");
+async function handleChangePassword(event: FormEvent<HTMLFormElement>) {
+  event.preventDefault();
 
-    if (newPassword.length < 8) {
-      setPasswordError("New password must be at least 8 characters.");
-      return;
-    }
+  setPasswordError("");
+  setPasswordSuccess("");
 
-    if (newPassword !== confirmPassword) {
-      setPasswordError("New passwords do not match.");
-      return;
-    }
+  const showValidationError = (message: string) => {
+    setPasswordError(message);
+    showError(message);
+  };
 
-    if (currentPassword === newPassword) {
-      setPasswordError(
-        "New password must be different from your current password.",
-      );
-      return;
-    }
-
-    try {
-      setIsSaving(true);
-
-      const response = await changePassword(currentPassword, newPassword);
-
-      if (!response.success) {
-        throw new Error(response.error ?? "Unable to change password.");
-      }
-
-      setCurrentPassword("");
-      setNewPassword("");
-      setConfirmPassword("");
-
-      setPasswordSuccess(
-        "Password changed successfully. Redirecting to sign in...",
-      );
-
-      redirectTimer.current = setTimeout(() => {
-        router.replace("/signin");
-      }, 1500);
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 401) {
-        router.replace("/signin");
-        return;
-      }
-
-      setPasswordError(
-        error instanceof Error
-          ? error.message
-          : "Unable to change password. Please try again.",
-      );
-    } finally {
-      setIsSaving(false);
-    }
+  if (newPassword.length < 8) {
+    showValidationError("New password must be at least 8 characters.");
+    return;
   }
+
+  if (newPassword.length > 128) {
+    showValidationError("New password cannot exceed 128 characters.");
+    return;
+  }
+
+  if (newPassword !== confirmPassword) {
+    showValidationError("New passwords do not match.");
+    return;
+  }
+
+  if (currentPassword === newPassword) {
+    showValidationError(
+      "New password must be different from your current password.",
+    );
+    return;
+  }
+
+  try {
+    setIsSaving(true);
+
+    const response = await changePassword(currentPassword, newPassword);
+
+    if (!response.success) {
+      throw new Error(response.error ?? "Unable to change password.");
+    }
+
+    setCurrentPassword("");
+    setNewPassword("");
+    setConfirmPassword("");
+
+    const successMessage =
+      "Password changed successfully. Redirecting to sign in...";
+
+    setPasswordSuccess(successMessage);
+    showSuccess("Password changed successfully.");
+
+    redirectTimer.current = setTimeout(() => {
+      router.replace("/signin");
+    }, 1500);
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
+      router.replace("/signin");
+      return;
+    }
+
+    const message =
+      error instanceof Error
+        ? error.message
+        : "Unable to change password. Please try again.";
+
+    setPasswordError(message);
+    showError(message);
+  } finally {
+    setIsSaving(false);
+  }
+}
+
 
   return (
     <div className="min-h-screen bg-[#0B0910] text-[#F4F1F8]">

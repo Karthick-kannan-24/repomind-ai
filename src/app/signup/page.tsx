@@ -5,54 +5,113 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import {
+  Sparkles,
+  ArrowRight,
+  Loader2,
+  Eye,
+  EyeOff,
+} from "lucide-react";
+
 import { signupUser, ApiError } from "@/lib/api";
-import { Sparkles, ArrowRight, Loader2 } from "lucide-react";
 import { GuestGuard } from "@/components/auth/guest-guard";
+import { useToast } from "@/components/ui/toast-provider";
 
 export default function SignupPage() {
   const router = useRouter();
+  const { showSuccess, showError } = useToast();
 
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [error, setError] = useState("");
+
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
+  const [errors, setErrors] = useState({
+    username: "",
+    email: "",
+    password: "",
+    confirmPassword: "",
+    form: "",
+  });
+
   const [isLoading, setIsLoading] = useState(false);
+
+  function validateForm() {
+    const nextErrors = {
+      username: "",
+      email: "",
+      password: "",
+      confirmPassword: "",
+      form: "",
+    };
+
+    const normalizedUsername = username.trim();
+    const normalizedEmail = email.trim();
+
+    if (!normalizedUsername) {
+      nextErrors.username = "Please enter a username.";
+    } else if (normalizedUsername.length < 3) {
+      nextErrors.username = "Username must contain at least 3 characters.";
+    } else if (normalizedUsername.length > 30) {
+      nextErrors.username = "Username cannot exceed 30 characters.";
+    } else if (!/^[a-zA-Z0-9_]+$/.test(normalizedUsername)) {
+      nextErrors.username =
+        "Only letters (A–Z), numbers (0–9), and underscores (_) are allowed. Spaces and special characters are not allowed.";
+    }
+
+    if (!normalizedEmail) {
+      nextErrors.email = "Please enter your email address.";
+    } else if (
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)
+    ) {
+      nextErrors.email = "Enter a valid email address, e.g. you@example.com.";
+    } else if (normalizedEmail.length > 254) {
+      nextErrors.email = "Email address is too long.";
+    }
+
+    if (!password) {
+      nextErrors.password = "Please create a password.";
+    } else if (password.length < 8) {
+      nextErrors.password = "Password must contain at least 8 characters.";
+    } else if (password.length > 128) {
+      nextErrors.password = "Password cannot exceed 128 characters.";
+    }
+
+    if (!confirmPassword) {
+      nextErrors.confirmPassword = "Please confirm your password.";
+    } else if (password !== confirmPassword) {
+      nextErrors.confirmPassword =
+        "Passwords do not match. Please enter the same password.";
+    }
+
+    setErrors(nextErrors);
+
+    return !Object.values(nextErrors).some(Boolean);
+  }
 
   async function handleSignup(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError("");
 
-    const normalizedUsername = username.trim();
-
-    if (!/^[a-zA-Z0-9_]{3,30}$/.test(normalizedUsername)) {
-      setError(
-        "Username must be 3–30 characters and contain only letters, numbers, and underscores.",
-      );
-      return;
-    }
-
-    if (password.length < 8) {
-      setError("Password must be at least 8 characters.");
-      return;
-    }
-
-    if (password !== confirmPassword) {
-      setError("Passwords do not match.");
-      return;
-    }
+    if (isLoading || !validateForm()) return;
 
     setIsLoading(true);
 
     try {
-      await signupUser(normalizedUsername, email, password);
+      await signupUser(username.trim(), email.trim(), password);
+
+      showSuccess("Your account has been created successfully!");
       router.replace("/dashboard");
     } catch (err) {
-      setError(
+      const message =
         err instanceof ApiError
           ? err.message
-          : "Unable to create your account. Please try again.",
-      );
+          : "Unable to create your account. Please try again.";
+
+      setErrors((current) => ({ ...current, form: message }));
+      showError(message);
     } finally {
       setIsLoading(false);
     }
@@ -87,87 +146,207 @@ export default function SignupPage() {
               </p>
             </div>
 
-            <form onSubmit={handleSignup} className="space-y-5">
+            <form onSubmit={handleSignup} noValidate className="space-y-5">
               <div>
-                <label htmlFor="username" className="mb-2 block text-sm text-[#c5bdcf]">
+                <label
+                  htmlFor="username"
+                  className="mb-2 block text-sm text-[#c5bdcf]"
+                >
                   Username
                 </label>
                 <input
                   id="username"
                   type="text"
                   autoComplete="username"
-                  required
-                  minLength={3}
                   maxLength={30}
-                  pattern="[A-Za-z0-9_]+"
                   value={username}
-                  onChange={(event) => setUsername(event.target.value)}
+                  aria-invalid={!!errors.username}
+                  aria-describedby="username-help"
+                  onChange={(event) => {
+                    setUsername(event.target.value);
+                    setErrors((current) => ({
+                      ...current,
+                      username: "",
+                      form: "",
+                    }));
+                  }}
                   placeholder="e.g. karthick_dev"
-                  className="h-12 w-full rounded-lg border border-white/10 bg-[#0B0910] px-4 text-sm outline-none transition focus:border-[#7955d9]"
+                  className={`h-12 w-full rounded-lg border bg-[#0B0910] px-4 text-sm outline-none transition focus:border-[#7955d9] ${
+                    errors.username ? "border-red-500" : "border-white/10"
+                  }`}
                 />
-                <p className="mt-2 text-xs text-[#716a7d]">
-                  3–30 characters. Letters, numbers, and underscores only.
+                <p
+                  id="username-help"
+                  className={`mt-2 text-xs ${
+                    errors.username ? "text-red-400" : "text-[#8F879F]"
+                  }`}
+                >
+                  {errors.username ||
+                    "3–30 characters. Letters, numbers, and underscores only. No spaces."}
                 </p>
               </div>
 
               <div>
-                <label htmlFor="email" className="mb-2 block text-sm text-[#c5bdcf]">
+                <label
+                  htmlFor="email"
+                  className="mb-2 block text-sm text-[#c5bdcf]"
+                >
                   Email address
                 </label>
                 <input
                   id="email"
                   type="email"
                   autoComplete="email"
-                  required
                   maxLength={254}
                   value={email}
-                  onChange={(event) => setEmail(event.target.value)}
+                  aria-invalid={!!errors.email}
+                  aria-describedby={errors.email ? "email-error" : undefined}
+                  onChange={(event) => {
+                    setEmail(event.target.value);
+                    setErrors((current) => ({
+                      ...current,
+                      email: "",
+                      form: "",
+                    }));
+                  }}
                   placeholder="you@example.com"
-                  className="h-12 w-full rounded-lg border border-white/10 bg-[#0B0910] px-4 text-sm outline-none transition focus:border-[#7955d9]"
+                  className={`h-12 w-full rounded-lg border bg-[#0B0910] px-4 text-sm outline-none transition focus:border-[#7955d9] ${
+                    errors.email ? "border-red-500" : "border-white/10"
+                  }`}
                 />
+                {errors.email && (
+                  <p id="email-error" className="mt-2 text-xs text-red-400">
+                    {errors.email}
+                  </p>
+                )}
               </div>
 
               <div>
-                <label htmlFor="password" className="mb-2 block text-sm text-[#c5bdcf]">
+                <label
+                  htmlFor="password"
+                  className="mb-2 block text-sm text-[#c5bdcf]"
+                >
                   Password
                 </label>
-                <input
-                  id="password"
-                  type="password"
-                  autoComplete="new-password"
-                  required
-                  minLength={8}
-                  maxLength={128}
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  placeholder="At least 8 characters"
-                  className="h-12 w-full rounded-lg border border-white/10 bg-[#0B0910] px-4 text-sm outline-none transition focus:border-[#7955d9]"
-                />
+                <div
+                  className={`flex h-12 items-center rounded-lg border bg-[#0B0910] transition focus-within:border-[#7955d9] ${
+                    errors.password ? "border-red-500" : "border-white/10"
+                  }`}
+                >
+                  <input
+                    id="password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="new-password"
+                    maxLength={128}
+                    value={password}
+                    aria-invalid={!!errors.password}
+                    aria-describedby={
+                      errors.password ? "password-error" : "password-help"
+                    }
+                    onChange={(event) => {
+                      setPassword(event.target.value);
+                      setErrors((current) => ({
+                        ...current,
+                        password: "",
+                        confirmPassword: "",
+                        form: "",
+                      }));
+                    }}
+                    placeholder="At least 8 characters"
+                    className="h-full min-w-0 flex-1 bg-transparent px-4 text-sm outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((value) => !value)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="mr-3 flex size-8 items-center justify-center text-[#80778F] transition hover:text-white"
+                  >
+                    {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                  </button>
+                </div>
+                {errors.password ? (
+                  <p id="password-error" className="mt-2 text-xs text-red-400">
+                    {errors.password}
+                  </p>
+                ) : (
+                  <p id="password-help" className="mt-2 text-xs text-[#716a7d]">
+                    Use at least 8 characters.
+                  </p>
+                )}
               </div>
 
               <div>
-                <label htmlFor="confirmPassword" className="mb-2 block text-sm text-[#c5bdcf]">
+                <label
+                  htmlFor="confirmPassword"
+                  className="mb-2 block text-sm text-[#c5bdcf]"
+                >
                   Confirm password
                 </label>
-                <input
-                  id="confirmPassword"
-                  type="password"
-                  autoComplete="new-password"
-                  required
-                  maxLength={128}
-                  value={confirmPassword}
-                  onChange={(event) => setConfirmPassword(event.target.value)}
-                  placeholder="Re-enter your password"
-                  className="h-12 w-full rounded-lg border border-white/10 bg-[#0B0910] px-4 text-sm outline-none transition focus:border-[#7955d9]"
-                />
+                <div
+                  className={`flex h-12 items-center rounded-lg border bg-[#0B0910] transition focus-within:border-[#7955d9] ${
+                    errors.confirmPassword
+                      ? "border-red-500"
+                      : "border-white/10"
+                  }`}
+                >
+                  <input
+                    id="confirmPassword"
+                    type={showConfirmPassword ? "text" : "password"}
+                    autoComplete="new-password"
+                    maxLength={128}
+                    value={confirmPassword}
+                    aria-invalid={!!errors.confirmPassword}
+                    aria-describedby={
+                      errors.confirmPassword
+                        ? "confirm-password-error"
+                        : undefined
+                    }
+                    onChange={(event) => {
+                      setConfirmPassword(event.target.value);
+                      setErrors((current) => ({
+                        ...current,
+                        confirmPassword: "",
+                        form: "",
+                      }));
+                    }}
+                    placeholder="Re-enter your password"
+                    className="h-full min-w-0 flex-1 bg-transparent px-4 text-sm outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setShowConfirmPassword((value) => !value)
+                    }
+                    aria-label={
+                      showConfirmPassword
+                        ? "Hide confirm password"
+                        : "Show confirm password"
+                    }
+                    className="mr-3 flex size-8 items-center justify-center text-[#80778F] transition hover:text-white"
+                  >
+                    {showConfirmPassword ? (
+                      <EyeOff size={17} />
+                    ) : (
+                      <Eye size={17} />
+                    )}
+                  </button>
+                </div>
+                {errors.confirmPassword && (
+                  <p
+                    id="confirm-password-error"
+                    className="mt-2 text-xs text-red-400"
+                  >
+                    {errors.confirmPassword}
+                  </p>
+                )}
               </div>
 
-              {error && (
+              {errors.form && (
                 <p
                   role="alert"
                   className="rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-sm text-red-400"
                 >
-                  {error}
+                  {errors.form}
                 </p>
               )}
 

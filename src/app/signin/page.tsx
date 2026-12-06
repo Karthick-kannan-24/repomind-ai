@@ -1,35 +1,84 @@
+
 "use client";
 
 import { useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import {
+  Sparkles,
+  ArrowRight,
+  Loader2,
+  Eye,
+  EyeOff,
+} from "lucide-react";
+
 import { signinUser, ApiError } from "@/lib/api";
-import { Sparkles, ArrowRight, Loader2 } from "lucide-react";
 import { GuestGuard } from "@/components/auth/guest-guard";
+import { useToast } from "@/components/ui/toast-provider";
 
 export default function SigninPage() {
   const router = useRouter();
+  const { showSuccess, showError } = useToast();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [errors, setErrors] = useState({
+    email: "",
+    password: "",
+    form: "",
+  });
   const [isLoading, setIsLoading] = useState(false);
+
+  function validateForm() {
+    const nextErrors = {
+      email: "",
+      password: "",
+      form: "",
+    };
+
+    const normalizedEmail = email.trim();
+
+    if (!normalizedEmail) {
+      nextErrors.email = "Please enter your email address.";
+    } else if (
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)
+    ) {
+      nextErrors.email = "Enter a valid email address, e.g. you@example.com.";
+    }
+
+    if (!password) {
+      nextErrors.password = "Please enter your password.";
+    } else if (password.length > 128) {
+      nextErrors.password = "Password cannot exceed 128 characters.";
+    }
+
+    setErrors(nextErrors);
+
+    return !nextErrors.email && !nextErrors.password;
+  }
 
   async function handleSignin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError("");
+
+    if (isLoading || !validateForm()) return;
+
     setIsLoading(true);
 
     try {
-      await signinUser(email, password);
+      await signinUser(email.trim(), password);
+
+      showSuccess("Signed in successfully. Welcome back!");
       router.replace("/dashboard");
     } catch (err) {
-      setError(
+      const message =
         err instanceof ApiError
           ? err.message
-          : "Unable to sign in. Please try again.",
-      );
+          : "Unable to sign in. Please try again.";
+
+      setErrors((current) => ({ ...current, form: message }));
+      showError(message);
     } finally {
       setIsLoading(false);
     }
@@ -64,7 +113,7 @@ export default function SigninPage() {
               </p>
             </div>
 
-            <form onSubmit={handleSignin} className="space-y-5">
+            <form onSubmit={handleSignin} noValidate className="space-y-5">
               <div>
                 <label
                   htmlFor="email"
@@ -76,13 +125,28 @@ export default function SigninPage() {
                   id="email"
                   type="email"
                   autoComplete="email"
-                  required
                   maxLength={254}
                   value={email}
-                  onChange={(event) => setEmail(event.target.value)}
+                  aria-invalid={!!errors.email}
+                  aria-describedby={errors.email ? "email-error" : undefined}
+                  onChange={(event) => {
+                    setEmail(event.target.value);
+                    setErrors((current) => ({
+                      ...current,
+                      email: "",
+                      form: "",
+                    }));
+                  }}
                   placeholder="you@example.com"
-                  className="h-12 w-full rounded-lg border border-white/10 bg-[#0B0910] px-4 text-sm outline-none transition focus:border-[#7955d9]"
+                  className={`h-12 w-full rounded-lg border bg-[#0B0910] px-4 text-sm outline-none transition focus:border-[#7955d9] ${
+                    errors.email ? "border-red-500" : "border-white/10"
+                  }`}
                 />
+                {errors.email && (
+                  <p id="email-error" className="mt-2 text-xs text-red-400">
+                    {errors.email}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -92,17 +156,46 @@ export default function SigninPage() {
                 >
                   Password
                 </label>
-                <input
-                  id="password"
-                  type="password"
-                  autoComplete="current-password"
-                  required
-                  maxLength={128}
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  placeholder="Enter your password"
-                  className="h-12 w-full rounded-lg border border-white/10 bg-[#0B0910] px-4 text-sm outline-none transition focus:border-[#7955d9]"
-                />
+                <div
+                  className={`flex h-12 items-center rounded-lg border bg-[#0B0910] transition focus-within:border-[#7955d9] ${
+                    errors.password ? "border-red-500" : "border-white/10"
+                  }`}
+                >
+                  <input
+                    id="password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
+                    maxLength={128}
+                    value={password}
+                    aria-invalid={!!errors.password}
+                    aria-describedby={
+                      errors.password ? "password-error" : undefined
+                    }
+                    onChange={(event) => {
+                      setPassword(event.target.value);
+                      setErrors((current) => ({
+                        ...current,
+                        password: "",
+                        form: "",
+                      }));
+                    }}
+                    placeholder="Enter your password"
+                    className="h-full min-w-0 flex-1 bg-transparent px-4 text-sm outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((value) => !value)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="mr-3 flex size-8 items-center justify-center text-[#80778F] transition hover:text-white"
+                  >
+                    {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                  </button>
+                </div>
+                {errors.password && (
+                  <p id="password-error" className="mt-2 text-xs text-red-400">
+                    {errors.password}
+                  </p>
+                )}
               </div>
 
               <div className="-mt-2 flex justify-end">
@@ -114,12 +207,12 @@ export default function SigninPage() {
                 </Link>
               </div>
 
-              {error && (
+              {errors.form && (
                 <p
                   role="alert"
                   className="rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-sm text-red-400"
                 >
-                  {error}
+                  {errors.form}
                 </p>
               )}
 
