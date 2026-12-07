@@ -3,6 +3,9 @@ import {
   signupSchema,
   loginSchema,
   changePasswordSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
+  resendVerificationSchema,
 } from "./auth.schema.js";
 import { signupUser, loginUser, changePasswordUser } from "./auth.service.js";
 import { generateToken } from "../../utils/token.js";
@@ -12,15 +15,14 @@ import {
 } from "../../config/auth-cookie.js";
 import { prisma } from "../../config/database.js";
 import {
-  forgotPasswordSchema,
-  resetPasswordSchema,
-} from "./auth.schema.js";
-
-import {
   requestPasswordReset,
   resetUserPassword,
   validatePasswordResetToken,
 } from "./password-reset.service.js";
+import {
+  sendVerificationEmail,
+  verifyEmailToken,
+} from "./email-verification.service.js";
 
 export async function signup(req: Request, res: Response) {
   const validation = signupSchema.safeParse(req.body);
@@ -39,12 +41,17 @@ export async function signup(req: Request, res: Response) {
       validation.data.password,
     );
 
-    const token = generateToken(user.id, user.tokenVersion);
-    res.cookie(AUTH_COOKIE_NAME, token, authCookieOptions);
+    await sendVerificationEmail(user.id);
 
     return res.status(201).json({
       success: true,
-      user,
+      message:
+        "Account created. Please check your email and verify your account before signing in.",
+      user: {
+        id: user.id,
+        username: user.username,
+        email: user.email,
+      },
     });
   } catch (error) {
     if (error instanceof Error && error.message === "USERNAME_ALREADY_EXISTS") {
@@ -53,6 +60,7 @@ export async function signup(req: Request, res: Response) {
         error: "This username is already taken",
       });
     }
+
     if (error instanceof Error && error.message === "EMAIL_ALREADY_EXISTS") {
       return res.status(409).json({
         success: false,
@@ -60,9 +68,12 @@ export async function signup(req: Request, res: Response) {
       });
     }
 
+    console.error("Signup failed:", error);
+
     return res.status(500).json({
       success: false,
-      error: "Unable to create account",
+      error:
+        "Unable to create account or send verification email. Please try again.",
     });
   }
 }
@@ -97,7 +108,17 @@ export async function login(req: Request, res: Response) {
       success: true,
       user,
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && error.message === "EMAIL_NOT_VERIFIED") {
+      return res.status(403).json({
+        success: false,
+        error:
+          "Please verify your email address before signing in. Check your inbox for the verification link.",
+      });
+    }
+
+    console.error("Signin failed:", error);
+
     return res.status(500).json({
       success: false,
       error: "Unable to log in",
@@ -211,8 +232,6 @@ export async function changePassword(req: Request, res: Response) {
   }
 }
 
-
-
 export async function forgotPassword(req: Request, res: Response) {
   const validation = forgotPasswordSchema.safeParse(req.body);
 
@@ -231,7 +250,7 @@ export async function forgotPassword(req: Request, res: Response) {
       message:
         "If an account exists with this email, a password reset link will be sent.",
     });
-    } catch (error) {
+  } catch (error) {
     console.error("Password reset request failed:", error);
 
     return res.status(200).json({
@@ -253,10 +272,7 @@ export async function resetPassword(req: Request, res: Response) {
   }
 
   try {
-    await resetUserPassword(
-      validation.data.token,
-      validation.data.newPassword,
-    );
+    await resetUserPassword(validation.data.token, validation.data.newPassword);
 
     return res.status(200).json({
       success: true,
@@ -283,8 +299,7 @@ export async function resetPassword(req: Request, res: Response) {
 }
 
 export async function validateResetToken(req: Request, res: Response) {
-  const token =
-    typeof req.query.token === "string" ? req.query.token : "";
+  const token = typeof req.query.token === "string" ? req.query.token : "";
 
   if (!token || token.length > 256) {
     return res.status(400).json({
@@ -313,6 +328,77 @@ export async function validateResetToken(req: Request, res: Response) {
     return res.status(500).json({
       success: false,
       error: "Unable to validate reset link. Please try again.",
+    });
+  }
+}
+
+export async function verifyEmail(req: Request, res: Response) {
+  const token = typeof req.query.token === "string" ? req.query.token : "";
+
+  if (!token || token.length > 256) {
+    return res.redirect(`${process.env.CLIENT_URL}/signin?verificationError=1`);
+  }
+
+  try {
+    await verifyEmailToken(token);
+
+    return res.redirect(`${process.env.CLIENT_URL}/signin?verified=1`);
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      error.message === "INVALID_OR_EXPIRED_VERIFICATION_TOKEN"
+    ) {
+      return res.redirect(
+        `${process.env.CLIENT_URL}/signin?verificationError=1`,
+      );
+    }
+
+    console.error("Email verification failed:", error);
+
+    return res.redirect(`${process.env.CLIENT_URL}/signin?verificationError=1`);
+  }
+}
+
+
+export async function resendVerificationEmail(
+  req: Request,
+  res: Response,
+) {
+  const validation = resendVerificationSchema.safeParse(req.body);
+
+  if (!validation.success) {
+    return res.status(400).json({
+      success: false,
+      error: validation.error.issues[0]?.message ?? "Invalid input",
+    });
+  }
+
+  try {
+    const user = await prisma.user.findUnique({
+      where: { email: validation.data.email.toLowerCase() },
+      select: {
+        id: true,
+        isEmailVerified: true,
+      },
+    });
+
+    if (user && !user.isEmailVerified) {
+      await sendVerificationEmail(user.id);
+    }
+
+    return res.status(200).json({
+      success: true,
+      message:
+        "If an unverified account exists with this email, a verification link will be sent.",
+    });
+  } catch (error) {
+    console.error("Resend verification failed:", error);
+
+    // Keep the response generic to avoid exposing account information.
+    return res.status(200).json({
+      success: true,
+      message:
+        "If an unverified account exists with this email, a verification link will be sent.",
     });
   }
 }

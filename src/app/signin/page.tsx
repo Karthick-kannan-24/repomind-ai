@@ -1,23 +1,23 @@
-
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import {
-  Sparkles,
-  ArrowRight,
-  Loader2,
-  Eye,
-  EyeOff,
-} from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Sparkles, ArrowRight, Loader2, Eye, EyeOff } from "lucide-react";
 
-import { signinUser, ApiError } from "@/lib/api";
+import { signinUser, resendVerificationEmail, ApiError } from "@/lib/api";
 import { GuestGuard } from "@/components/auth/guest-guard";
 import { useToast } from "@/components/ui/toast-provider";
 
-export default function SigninPage() {
+function SigninForm() {
+  const searchParams = useSearchParams();
+  const isVerified = searchParams.get("verified") === "1";
+  const hasVerificationError = searchParams.get("verificationError") === "1";
+
+  const [isEmailNotVerified, setIsEmailNotVerified] = useState(false);
+  const [isResending, setIsResending] = useState(false);
+
   const router = useRouter();
   const { showSuccess, showError } = useToast();
 
@@ -42,9 +42,7 @@ export default function SigninPage() {
 
     if (!normalizedEmail) {
       nextErrors.email = "Please enter your email address.";
-    } else if (
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)
-    ) {
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
       nextErrors.email = "Enter a valid email address, e.g. you@example.com.";
     }
 
@@ -77,10 +75,40 @@ export default function SigninPage() {
           ? err.message
           : "Unable to sign in. Please try again.";
 
+      setIsEmailNotVerified(
+        message.toLowerCase().includes("verify your email"),
+      );
+
       setErrors((current) => ({ ...current, form: message }));
       showError(message);
     } finally {
       setIsLoading(false);
+    }
+  }
+
+  async function handleResendVerification() {
+    const normalizedEmail = email.trim();
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      setErrors((current) => ({
+        ...current,
+        email: "Enter a valid email address first.",
+      }));
+      return;
+    }
+
+    setIsResending(true);
+
+    try {
+      await resendVerificationEmail(normalizedEmail);
+
+      showSuccess(
+        "If an unverified account exists with this email, a verification link will be sent.",
+      );
+    } catch {
+      showError("Unable to send the verification email. Please try again.");
+    } finally {
+      setIsResending(false);
     }
   }
 
@@ -136,6 +164,7 @@ export default function SigninPage() {
                       email: "",
                       form: "",
                     }));
+                    setIsEmailNotVerified(false);
                   }}
                   placeholder="you@example.com"
                   className={`h-12 w-full rounded-lg border bg-[#0B0910] px-4 text-sm outline-none transition focus:border-[#7955d9] ${
@@ -178,6 +207,7 @@ export default function SigninPage() {
                         password: "",
                         form: "",
                       }));
+                      setIsEmailNotVerified(false);
                     }}
                     placeholder="Enter your password"
                     className="h-full min-w-0 flex-1 bg-transparent px-4 text-sm outline-none"
@@ -185,7 +215,9 @@ export default function SigninPage() {
                   <button
                     type="button"
                     onClick={() => setShowPassword((value) => !value)}
-                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    aria-label={
+                      showPassword ? "Hide password" : "Show password"
+                    }
                     className="mr-3 flex size-8 items-center justify-center text-[#80778F] transition hover:text-white"
                   >
                     {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
@@ -213,6 +245,48 @@ export default function SigninPage() {
                   className="rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-sm text-red-400"
                 >
                   {errors.form}
+                </p>
+              )}
+
+              {isEmailNotVerified && (
+                <div className="rounded-lg border border-[#7955d9]/30 bg-[#7955d9]/10 p-3">
+                  <p className="text-sm leading-relaxed text-[#c7b5ff]">
+                    Your email address is not verified yet.
+                  </p>
+
+                  <button
+                    type="button"
+                    onClick={handleResendVerification}
+                    disabled={isResending || isLoading}
+                    className="mt-3 flex items-center gap-2 text-sm font-medium text-[#b49bf5] transition hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {isResending && (
+                      <Loader2 size={14} className="animate-spin" />
+                    )}
+                    {isResending
+                      ? "Sending verification email..."
+                      : "Resend verification email"}
+                  </button>
+                </div>
+              )}
+
+              {isVerified && (
+                <p
+                  role="status"
+                  className="rounded-lg border border-green-500/20 bg-green-500/10 px-3 py-3 text-sm leading-relaxed text-green-400"
+                >
+                  Your email has been verified successfully! You can now sign
+                  in.
+                </p>
+              )}
+
+              {hasVerificationError && (
+                <p
+                  role="alert"
+                  className="rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-3 text-sm leading-relaxed text-red-400"
+                >
+                  This verification link is invalid or has expired. Please
+                  request a new verification email.
                 </p>
               )}
 
@@ -252,5 +326,14 @@ export default function SigninPage() {
         </div>
       </main>
     </GuestGuard>
+  );
+}
+
+// Add this AFTER the SigninForm closing brace
+export default function SigninPage() {
+  return (
+    <Suspense fallback={null}>
+      <SigninForm />
+    </Suspense>
   );
 }

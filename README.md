@@ -1,5 +1,7 @@
 # 🧠 RepoMind AI
 
+[🌐 **Live application: repomind-ai-tau.vercel.app**](https://repomind-ai-tau.vercel.app/)
+
 **RepoMind AI** is a full-stack repository intelligence platform that analyzes public GitHub repositories with multiple AI engineering agents. It produces a health score, architecture and code-quality insights, security findings, UI/UX observations, evidence-backed recommendations, and a searchable analysis history.
 
 <div align="center">
@@ -184,60 +186,57 @@ repomind-ai/
 ### Prerequisites
 
 - **Node.js 20 or newer**
-- **npm** (or npm-compatible tooling)
-- **PostgreSQL 14 or newer**
+- **npm**
+- **Docker** with the Docker Compose plugin
 - A **Google Gemini API key**
-- Optional: a **GitHub personal access token** for higher API limits
+- Recommended: a **GitHub personal access token** for higher API limits
 - Optional: a **Resend API key** for password-reset emails
 
-### 1. Install frontend dependencies
+### 1. Clone the repository
 
-From the repository root:
+```bash
+git clone https://github.com/Karthick-kannan-24/repomind-ai.git
+cd repomind-ai
+```
+
+### 2. Start PostgreSQL with Docker
+
+```bash
+docker compose up -d
+```
+
+The included `docker-compose.yml` starts PostgreSQL 17 on `localhost:5432` and creates the `repomind` database and user. Its local development credentials are already reflected in the example `DATABASE_URL`. To stop the database without removing its data, run `docker compose down`.
+
+### 3. Install dependencies
 
 ```bash
 npm install
-```
-
-### 2. Install backend dependencies
-
-```bash
 cd api
 npm install
 cd ..
 ```
 
-### 3. Configure PostgreSQL
+### 4. Configure environment variables
 
-Create a database and user, for example:
-
-```sql
-CREATE USER repomind WITH PASSWORD 'repomind_local_dev';
-CREATE DATABASE repomind OWNER repomind;
-```
-
-### 4. Configure the frontend
-
-Copy the example environment file:
+Create the frontend environment file:
 
 ```bash
 cp .env.example .env.local
 ```
 
-Set:
-
-```env
-API_URL=http://localhost:5001
-```
-
-### 5. Configure the backend
-
-Copy the backend example environment file:
+Create the backend environment file:
 
 ```bash
 cp api/.env.example api/.env
 ```
 
-Update the values before starting:
+The frontend `.env.local` should contain:
+
+```env
+API_URL=http://localhost:5001
+```
+
+In `api/.env`, set `GEMINI_API_KEY` and `JWT_SECRET`. The example file already has the Docker PostgreSQL connection string; keep it as-is when using the included Compose service.
 
 | Variable | Required | Description |
 |---|---:|---|
@@ -247,48 +246,56 @@ Update the values before starting:
 | `DATABASE_URL` | Yes | PostgreSQL connection string |
 | `JWT_SECRET` | Yes | Long random secret used for authentication |
 | `GEMINI_API_KEY` | Yes | Google Gemini API key |
-| `GEMINI_MODEL` | No | Gemini model name |
-| `GITHUB_TOKEN` | No | GitHub token for higher API limits |
+| `GEMINI_MODEL` | No | Gemini model name; defaults to `gemini-3.6-flash` |
+| `GITHUB_TOKEN` | Recommended | GitHub personal access token for higher API limits; public-repository access works without it, subject to GitHub's lower unauthenticated limits |
 | `RESEND_API_KEY` | Password reset only | Resend API key |
 | `PASSWORD_RESET_FROM` | Password reset only | Verified Resend sender address |
 
-Example backend database URL:
+Example backend configuration:
 
 ```env
 DATABASE_URL=postgresql://repomind:repomind_local_dev@localhost:5432/repomind?schema=public
 JWT_SECRET=replace_with_a_long_random_secret
 GEMINI_API_KEY=your_gemini_api_key
-GEMINI_MODEL=gemini-3.8-flash
+GEMINI_MODEL=gemini-3.6-flash
+# Recommended; omit if you want to use GitHub's unauthenticated API limit.
 GITHUB_TOKEN=your_github_token
 ```
 
-### 6. Generate the Prisma client and apply migrations
+Generate the `JWT_SECRET` locally with:
+
+```bash
+openssl rand -base64 32
+```
+
+Do not commit `.env.local` or `api/.env`.
+
+### 5. Generate Prisma Client and apply database migrations
+
+Run these commands from the `api/` directory:
 
 ```bash
 cd api
 npx prisma generate
 npx prisma migrate deploy
-cd ..
 ```
 
-For local database schema changes during development, use:
+`prisma generate` creates the client used by the API, and `prisma migrate deploy` applies the checked-in migrations to the Docker database. Wait until PostgreSQL is healthy before running the migration command. When you change the Prisma schema during development, create and apply a migration with:
 
 ```bash
-cd api
 npx prisma migrate dev
-cd ..
 ```
 
-### 7. Start both servers
+### 6. Start the application
 
-Run the backend from `api/`:
+In one terminal, start the backend from the `api/` directory:
 
 ```bash
 cd api
 npm run dev
 ```
 
-In a second terminal, run the frontend from the repository root:
+In a second terminal, start the frontend from the repository root:
 
 ```bash
 npm run dev
@@ -298,6 +305,8 @@ Open:
 
 - Frontend: http://localhost:3000
 - Backend health check: http://localhost:5001/api/health
+
+Create an account, sign in, and submit a **public GitHub repository URL** from the dashboard to run an analysis. Gemini API access is needed for the AI analysis.
 
 ---
 
@@ -476,3 +485,19 @@ In production, set `NODE_ENV=production`, `CLIENT_URL` to the deployed frontend 
 3. Add or update Vitest coverage for behavior changes.
 4. Run frontend lint/build and backend tests/build before opening a pull request.
 5. Do not commit generated build folders, environment files, or secrets.
+
+---
+
+## Author
+
+**Karthick Kannan R.**
+
+Senior Web Developer | Node.js | Express.js | Next.js | React.js | Laravel
+
+🔗 GitHub: [Karthick-kannan-24](https://github.com/Karthick-kannan-24)
+
+🔗 LinkedIn: [Karthick Kannan R.](https://www.linkedin.com/in/karthick-kannan-2421997/)
+
+## 📄 License
+
+This project was developed as part of a technical assessment.

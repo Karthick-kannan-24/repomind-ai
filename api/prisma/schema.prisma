@@ -23,30 +23,32 @@ enum NotificationType {
 }
 
 model User {
-  id           String     @id @default(uuid())
-  username     String     @unique
-  email        String     @unique
-  passwordHash String
-  tokenVersion Int        @default(0)
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
-  analyses     Analysis[]
-  analysisJobs AnalysisJob[]
-  passwordResetTokens PasswordResetToken[]
-  notifications Notification[]
+  id                      String                   @id @default(uuid())
+  username                String                   @unique
+  email                   String                   @unique
+  passwordHash            String
+  tokenVersion            Int                      @default(0)
+  isEmailVerified         Boolean                  @default(true)
+  createdAt               DateTime                 @default(now())
+  updatedAt               DateTime                 @updatedAt
+  analyses                Analysis[]
+  analysisJobs            AnalysisJob[]
+  passwordResetTokens     PasswordResetToken[]
+  emailVerificationTokens EmailVerificationToken[]
+  notifications           Notification[]
 }
 
 model Analysis {
-  id               String   @id @default(uuid())
-  userId           String
-  repositoryName   String
-  repositoryUrl    String
-  status           String
-  healthScore      Int?
-  totalFindings    Int      @default(0)
-  report           Json
-  createdAt        DateTime @default(now())
-  job AnalysisJob?
+  id             String       @id @default(uuid())
+  userId         String
+  repositoryName String
+  repositoryUrl  String
+  status         String
+  healthScore    Int?
+  totalFindings  Int          @default(0)
+  report         Json
+  createdAt      DateTime     @default(now())
+  job            AnalysisJob?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -55,22 +57,22 @@ model Analysis {
 }
 
 model AnalysisJob {
-  id            String            @id @default(uuid())
-  userId        String
-  repositoryUrl String
+  id             String            @id @default(uuid())
+  userId         String
+  repositoryUrl  String
   repositoryName String?
-  status        AnalysisJobStatus @default(PENDING)
-  progress      Int               @default(0)
-  currentStep   String?
-  errorMessage  String?
-  analysisId    String?           @unique
-  createdAt     DateTime          @default(now())
-  updatedAt     DateTime          @updatedAt
-  startedAt     DateTime?
-  completedAt   DateTime?
-  notifications Notification[]
+  status         AnalysisJobStatus @default(PENDING)
+  progress       Int               @default(0)
+  currentStep    String?
+  errorMessage   String?
+  analysisId     String?           @unique
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  startedAt      DateTime?
+  completedAt    DateTime?
+  notifications  Notification[]
 
-  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   analysis Analysis? @relation(fields: [analysisId], references: [id], onDelete: SetNull)
 
   @@index([userId, status, createdAt])
@@ -106,4 +108,17 @@ model Notification {
   @@unique([jobId, type])
   @@index([userId, createdAt])
   @@index([userId, readAt])
+}
+
+model EmailVerificationToken {
+  id        String   @id @default(uuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
 }

@@ -1,4 +1,3 @@
-
 import { prisma } from "../../config/database.js";
 import { hashPassword, verifyPassword } from "../../utils/password.js";
 
@@ -33,6 +32,7 @@ export async function signupUser(
       username: normalizedUsername,
       email: normalizedEmail,
       passwordHash,
+      isEmailVerified: false,
     },
     select: {
       id: true,
@@ -59,6 +59,10 @@ export async function loginUser(email: string, password: string) {
 
   if (!isPasswordValid) {
     return null;
+  }
+
+  if (!user.isEmailVerified) {
+    throw new Error("EMAIL_NOT_VERIFIED");
   }
 
   return {

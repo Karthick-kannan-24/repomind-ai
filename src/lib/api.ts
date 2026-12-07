@@ -134,6 +134,10 @@ export function forgotPassword(email: string) {
   return authRequest("forgot-password", "POST", { email });
 }
 
+export function resendVerificationEmail(email: string) {
+  return authRequest("resend-verification", "POST", { email });
+}
+
 export function resetPassword(token: string, newPassword: string) {
   return authRequest("reset-password", "POST", {
     token,

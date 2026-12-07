@@ -48,6 +48,14 @@ export const forgotPasswordSchema = z.object({
   email: z.string().trim().email("Invalid email address").max(254),
 });
 
+export const resendVerificationSchema = z.object({
+  email: z.string().trim().email("Invalid email address").max(254),
+});
+
+export type ResendVerificationInput = z.infer<
+  typeof resendVerificationSchema
+>;
+
 export const resetPasswordSchema = z.object({
   token: z.string().min(1, "Reset token is required").max(256),
   newPassword: z

@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -42,13 +43,7 @@ export function GuestGuard({ children }: { children: React.ReactNode }) {
     };
   }, [router]);
 
-  if (isChecking || !isGuest) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#0B0910]">
-        <p className="text-sm text-white/60">Checking your session...</p>
-      </div>
-    );
-  }
+  if (isChecking || !isGuest) return null;
 
   return <>{children}</>;
 }

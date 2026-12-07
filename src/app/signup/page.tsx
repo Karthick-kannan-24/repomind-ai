@@ -1,25 +1,16 @@
-
 "use client";
 
 import { useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import {
-  Sparkles,
-  ArrowRight,
-  Loader2,
-  Eye,
-  EyeOff,
-} from "lucide-react";
+import { Sparkles, ArrowRight, Loader2, Eye, EyeOff } from "lucide-react";
 
 import { signupUser, ApiError } from "@/lib/api";
 import { GuestGuard } from "@/components/auth/guest-guard";
 import { useToast } from "@/components/ui/toast-provider";
 
 export default function SignupPage() {
-  const router = useRouter();
-  const { showSuccess, showError } = useToast();
+  const { showError } = useToast();
 
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
@@ -38,6 +29,8 @@ export default function SignupPage() {
   });
 
   const [isLoading, setIsLoading] = useState(false);
+
+  const [successMessage, setSuccessMessage] = useState("");
 
   function validateForm() {
     const nextErrors = {
@@ -64,9 +57,7 @@ export default function SignupPage() {
 
     if (!normalizedEmail) {
       nextErrors.email = "Please enter your email address.";
-    } else if (
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)
-    ) {
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
       nextErrors.email = "Enter a valid email address, e.g. you@example.com.";
     } else if (normalizedEmail.length > 254) {
       nextErrors.email = "Email address is too long.";
@@ -102,8 +93,26 @@ export default function SignupPage() {
     try {
       await signupUser(username.trim(), email.trim(), password);
 
-      showSuccess("Your account has been created successfully!");
-      router.replace("/dashboard");
+      // Clear all signup fields.
+      setUsername("");
+      setEmail("");
+      setPassword("");
+      setConfirmPassword("");
+
+      setShowPassword(false);
+      setShowConfirmPassword(false);
+
+      setErrors({
+        username: "",
+        email: "",
+        password: "",
+        confirmPassword: "",
+        form: "",
+      });
+
+      setSuccessMessage(
+        "Your account has been created! Please check your email and click the verification link before signing in.",
+      );
     } catch (err) {
       const message =
         err instanceof ApiError
@@ -169,6 +178,7 @@ export default function SignupPage() {
                       username: "",
                       form: "",
                     }));
+                    setSuccessMessage("");
                   }}
                   placeholder="e.g. karthick_dev"
                   className={`h-12 w-full rounded-lg border bg-[#0B0910] px-4 text-sm outline-none transition focus:border-[#7955d9] ${
@@ -208,6 +218,7 @@ export default function SignupPage() {
                       email: "",
                       form: "",
                     }));
+                    setSuccessMessage("");
                   }}
                   placeholder="you@example.com"
                   className={`h-12 w-full rounded-lg border bg-[#0B0910] px-4 text-sm outline-none transition focus:border-[#7955d9] ${
@@ -251,6 +262,7 @@ export default function SignupPage() {
                         confirmPassword: "",
                         form: "",
                       }));
+                      setSuccessMessage("");
                     }}
                     placeholder="At least 8 characters"
                     className="h-full min-w-0 flex-1 bg-transparent px-4 text-sm outline-none"
@@ -258,7 +270,9 @@ export default function SignupPage() {
                   <button
                     type="button"
                     onClick={() => setShowPassword((value) => !value)}
-                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    aria-label={
+                      showPassword ? "Hide password" : "Show password"
+                    }
                     className="mr-3 flex size-8 items-center justify-center text-[#80778F] transition hover:text-white"
                   >
                     {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
@@ -308,15 +322,14 @@ export default function SignupPage() {
                         confirmPassword: "",
                         form: "",
                       }));
+                      setSuccessMessage("");
                     }}
                     placeholder="Re-enter your password"
                     className="h-full min-w-0 flex-1 bg-transparent px-4 text-sm outline-none"
                   />
                   <button
                     type="button"
-                    onClick={() =>
-                      setShowConfirmPassword((value) => !value)
-                    }
+                    onClick={() => setShowConfirmPassword((value) => !value)}
                     aria-label={
                       showConfirmPassword
                         ? "Hide confirm password"
@@ -347,6 +360,15 @@ export default function SignupPage() {
                   className="rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-sm text-red-400"
                 >
                   {errors.form}
+                </p>
+              )}
+
+              {successMessage && (
+                <p
+                  role="status"
+                  className="rounded-lg border border-[#7955d9]/30 bg-[#7955d9]/10 px-3 py-3 text-sm leading-relaxed text-[#c7b5ff]"
+                >
+                  {successMessage}
                 </p>
               )}
 
