@@ -1,7 +1,5 @@
 # 🧠 RepoMind AI
 
-[🌐 **Live application: repomind-ai-tau.vercel.app**](https://repomind-ai-tau.vercel.app/)
-
 **RepoMind AI** is a full-stack repository intelligence platform that analyzes public GitHub repositories with multiple AI engineering agents. It produces a health score, architecture and code-quality insights, security findings, UI/UX observations, evidence-backed recommendations, and a searchable analysis history.
 
 <div align="center">
@@ -254,8 +252,6 @@ In `api/.env`, set `GEMINI_API_KEY`, `JWT_SECRET`, `SENDLIBERTY_API_KEY`, and `S
 | `GITHUB_TOKEN` | Recommended | GitHub personal access token for higher API limits; public-repository access works without it, subject to GitHub's lower unauthenticated limits |
 | `SENDLIBERTY_API_KEY` | Yes | SendLiberty API key used to send signup verification emails |
 | `SENDLIBERTY_FROM` | Yes | Sender email address configured with SendLiberty |
-| `RESEND_API_KEY` | Password reset only | Resend API key |
-| `PASSWORD_RESET_FROM` | Password reset only | Verified Resend sender, for example `RepoMind AI <onboarding@example.com>` |
 
 Example backend configuration:
 
@@ -269,8 +265,6 @@ GITHUB_TOKEN=your_github_token
 SENDLIBERTY_API_KEY=your_sendliberty_api_key
 SENDLIBERTY_FROM=verified-sender@example.com
 ```
-
-To enable password-reset emails, also set `RESEND_API_KEY` and `PASSWORD_RESET_FROM` to a verified Resend sender. Signup verification uses SendLiberty independently.
 
 Generate the `JWT_SECRET` locally with:
 
