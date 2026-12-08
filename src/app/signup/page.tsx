@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
 import { Sparkles, ArrowRight, Loader2, Eye, EyeOff } from "lucide-react";
@@ -31,6 +31,29 @@ export default function SignupPage() {
   const [isLoading, setIsLoading] = useState(false);
 
   const [successMessage, setSuccessMessage] = useState("");
+
+  useEffect(() => {
+    if (!successMessage) return;
+
+    const timer = setTimeout(() => {
+      setSuccessMessage("");
+    }, 4000);
+
+    return () => clearTimeout(timer);
+  }, [successMessage]);
+
+  useEffect(() => {
+    if (!errors.form) return;
+
+    const timer = setTimeout(() => {
+      setErrors((current) => ({
+        ...current,
+        form: "",
+      }));
+    }, 5000);
+
+    return () => clearTimeout(timer);
+  }, [errors.form]);
 
   function validateForm() {
     const nextErrors = {

@@ -22,6 +22,7 @@
 
 ### 🔐 Authentication and account security
 - Username, email, and password sign-up
+- Email verification through SendLiberty; users must verify their address before signing in
 - Secure sign-in with an HTTP-only authentication cookie
 - Password change for authenticated users
 - Forgot-password and reset-password flow
@@ -88,7 +89,8 @@ Express 5 REST API
        ├── PostgreSQL + Prisma
        ├── GitHub REST API
        ├── Google Gemini
-       └── Resend email
+       ├── SendLiberty email verification
+       └── Resend password-reset email
 ```
 
 The Next.js frontend never connects directly to the backend from the browser. Requests to `/api/*` are forwarded by [src/app/api/[...path]/route.ts](src/app/api/[...path]/route.ts) to the Express server configured by `API_URL`.
@@ -124,7 +126,8 @@ The Next.js frontend never connects directly to the backend from the browser. Re
 | Authentication | JWT, HTTP-only cookies, Argon2 |
 | AI | Google Gemini through `@google/genai` |
 | GitHub | GitHub REST API through `@octokit/rest` |
-| Email | Resend |
+| Email verification | SendLiberty |
+| Password-reset email | Resend |
 | Validation | Zod |
 | Security headers | Helmet |
 | Testing | Vitest |
@@ -189,8 +192,9 @@ repomind-ai/
 - **npm**
 - **Docker** with the Docker Compose plugin
 - A **Google Gemini API key**
+- A **SendLiberty API key and sender email** for signup verification emails
 - Recommended: a **GitHub personal access token** for higher API limits
-- Optional: a **Resend API key** for password-reset emails
+- Optional: a **Resend API key and verified sender** for password-reset emails
 
 ### 1. Clone the repository
 
@@ -236,7 +240,7 @@ The frontend `.env.local` should contain:
 API_URL=http://localhost:5001
 ```
 
-In `api/.env`, set `GEMINI_API_KEY` and `JWT_SECRET`. The example file already has the Docker PostgreSQL connection string; keep it as-is when using the included Compose service.
+In `api/.env`, set `GEMINI_API_KEY`, `JWT_SECRET`, `SENDLIBERTY_API_KEY`, and `SENDLIBERTY_FROM`. The example file already has the Docker PostgreSQL connection string; keep it as-is when using the included Compose service. Signup sends an email verification link through SendLiberty, and users must verify their email before signing in.
 
 | Variable | Required | Description |
 |---|---:|---|
@@ -248,8 +252,10 @@ In `api/.env`, set `GEMINI_API_KEY` and `JWT_SECRET`. The example file already h
 | `GEMINI_API_KEY` | Yes | Google Gemini API key |
 | `GEMINI_MODEL` | No | Gemini model name; defaults to `gemini-3.6-flash` |
 | `GITHUB_TOKEN` | Recommended | GitHub personal access token for higher API limits; public-repository access works without it, subject to GitHub's lower unauthenticated limits |
+| `SENDLIBERTY_API_KEY` | Yes | SendLiberty API key used to send signup verification emails |
+| `SENDLIBERTY_FROM` | Yes | Sender email address configured with SendLiberty |
 | `RESEND_API_KEY` | Password reset only | Resend API key |
-| `PASSWORD_RESET_FROM` | Password reset only | Verified Resend sender address |
+| `PASSWORD_RESET_FROM` | Password reset only | Verified Resend sender, for example `RepoMind AI <onboarding@example.com>` |
 
 Example backend configuration:
 
@@ -260,7 +266,11 @@ GEMINI_API_KEY=your_gemini_api_key
 GEMINI_MODEL=gemini-3.6-flash
 # Recommended; omit if you want to use GitHub's unauthenticated API limit.
 GITHUB_TOKEN=your_github_token
+SENDLIBERTY_API_KEY=your_sendliberty_api_key
+SENDLIBERTY_FROM=verified-sender@example.com
 ```
+
+To enable password-reset emails, also set `RESEND_API_KEY` and `PASSWORD_RESET_FROM` to a verified Resend sender. Signup verification uses SendLiberty independently.
 
 Generate the `JWT_SECRET` locally with:
 
@@ -348,6 +358,8 @@ All frontend API calls use `/api/*`; the Next.js proxy forwards them to the Expr
 | `GET` | `/api/auth/me` | Get the current authenticated user |
 | `POST` | `/api/auth/logout` | Clear the auth cookie |
 | `POST` | `/api/auth/change-password` | Change the authenticated user's password |
+| `GET` | `/api/auth/verify-email` | Verify an account using the email link |
+| `POST` | `/api/auth/resend-verification` | Resend the verification email |
 | `POST` | `/api/auth/forgot-password` | Send a password-reset email |
 | `GET` | `/api/auth/validate-reset-token` | Validate a reset token |
 | `POST` | `/api/auth/reset-password` | Reset a password with a valid token |
@@ -384,6 +396,7 @@ The Prisma schema contains:
 - **Analysis** — repository URL, status, health score, findings, and report JSON
 - **AnalysisJob** — queue state, progress, step, timing, error, and result link
 - **PasswordResetToken** — hashed reset token, expiration, and owner
+- **EmailVerificationToken** — hashed verification token, expiration, and owner
 - **Notification** — user/job notification state and read status
 
 `ON DELETE CASCADE` removes dependent records for users and jobs; an analysis remains separate from a job unless the job is linked by `analysisId`.

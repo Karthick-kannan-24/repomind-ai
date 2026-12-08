@@ -35,6 +35,16 @@ function ResetPasswordForm() {
   const [tokenStatus, setTokenStatus] = useState<TokenStatus>("checking");
 
   useEffect(() => {
+    if (!error) return;
+
+    const timer = setTimeout(() => {
+      setError("");
+    }, 5000);
+
+    return () => clearTimeout(timer);
+  }, [error]);
+
+  useEffect(() => {
     let cancelled = false;
 
     if (!token) {

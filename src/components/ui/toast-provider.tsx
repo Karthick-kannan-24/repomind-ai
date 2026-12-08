@@ -38,7 +38,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
       setToasts((current) => [...current, { id, type, message }]);
 
-      setTimeout(() => removeToast(id), 4000);
+      const duration = type === "success" ? 4000 : 5000;
+
+setTimeout(() => removeToast(id), duration);
     },
     [removeToast],
   );

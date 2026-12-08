@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -12,8 +12,13 @@ import { useToast } from "@/components/ui/toast-provider";
 
 function SigninForm() {
   const searchParams = useSearchParams();
-  const isVerified = searchParams.get("verified") === "1";
-  const hasVerificationError = searchParams.get("verificationError") === "1";
+  const [isVerified, setIsVerified] = useState(
+    searchParams.get("verified") === "1",
+  );
+
+  const [hasVerificationError, setHasVerificationError] = useState(
+    searchParams.get("verificationError") === "1",
+  );
 
   const [isEmailNotVerified, setIsEmailNotVerified] = useState(false);
   const [isResending, setIsResending] = useState(false);
@@ -30,6 +35,39 @@ function SigninForm() {
     form: "",
   });
   const [isLoading, setIsLoading] = useState(false);
+
+  useEffect(() => {
+    if (!isVerified) return;
+
+    const timer = setTimeout(() => {
+      setIsVerified(false);
+    }, 4000);
+
+    return () => clearTimeout(timer);
+  }, [isVerified]);
+
+  useEffect(() => {
+    if (!hasVerificationError) return;
+
+    const timer = setTimeout(() => {
+      setHasVerificationError(false);
+    }, 5000);
+
+    return () => clearTimeout(timer);
+  }, [hasVerificationError]);
+
+  useEffect(() => {
+    if (!errors.form) return;
+
+    const timer = setTimeout(() => {
+      setErrors((current) => ({
+        ...current,
+        form: "",
+      }));
+    }, 5000);
+
+    return () => clearTimeout(timer);
+  }, [errors.form]);
 
   function validateForm() {
     const nextErrors = {
