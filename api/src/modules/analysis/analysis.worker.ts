@@ -4,7 +4,7 @@ import { createNotification } from "../notifications/notification.service.js";
 
 const MAX_CONCURRENT_ANALYSES = 2;
 const WORKER_POLL_INTERVAL_MS = 2_000;
-const ANALYSIS_TIMEOUT_MS = 120_000;
+const ANALYSIS_TIMEOUT_MS = 300_000;
 
 let activeAnalyses = 0;
 let isDispatching = false;

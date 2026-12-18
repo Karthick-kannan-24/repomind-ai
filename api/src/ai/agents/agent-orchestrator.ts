@@ -85,8 +85,10 @@ function isProviderUnavailable(agent: AgentExecution): boolean {
 
   return (
     error.includes("503") ||
+    error.includes("504") ||
     error.includes("unavailable") ||
-    error.includes("high demand")
+    error.includes("high demand") ||
+    error.includes("deadline_exceeded")
   );
 }
 

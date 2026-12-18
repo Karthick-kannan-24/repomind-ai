@@ -243,6 +243,54 @@ describe("Agent Orchestrator", () => {
     expect(runUiUxAgent).not.toHaveBeenCalled();
   });
 
+  it("marks remaining agents as skipped when Gemini returns 504", async () => {
+    runSecurityAgent.mockRejectedValueOnce(new Error("504 DEADLINE_EXCEEDED"));
+
+    const result = await runAnalysisAgents({
+      repositoryName: "test-repository",
+      files: [
+        {
+          path: "src/components/Button.tsx",
+          content:
+            "export function Button() { return <button>Submit</button>; }",
+        },
+      ],
+    });
+
+    expect(result.agents).toHaveLength(4);
+
+    expect(result.agents[0]).toEqual(
+      expect.objectContaining({
+        agent: "Security Agent",
+        status: "failed",
+      }),
+    );
+
+    expect(result.agents.slice(1)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          agent: "Architecture Agent",
+          status: "skipped",
+        }),
+        expect.objectContaining({
+          agent: "Code Quality Agent",
+          status: "skipped",
+        }),
+        expect.objectContaining({
+          agent: "UI/UX Agent",
+          status: "skipped",
+        }),
+      ]),
+    );
+
+    expect(result.completedAgents).toBe(0);
+    expect(result.failedAgents).toBe(1);
+
+    expect(runArchitectureAgent).not.toHaveBeenCalled();
+    expect(runQualityAgent).not.toHaveBeenCalled();
+    expect(runUiUxAgent).not.toHaveBeenCalled();
+  });
+
   it("stops subsequent agents when the analysis is cancelled", async () => {
     const controller = new AbortController();
     const abortReason = new Error("Analysis cancelled");

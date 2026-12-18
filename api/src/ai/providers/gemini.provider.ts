@@ -8,7 +8,7 @@ if (!apiKey) {
   throw new Error("GEMINI_API_KEY is missing from environment variables");
 }
 
-const REQUEST_TIMEOUT_MS = 25_000;
+const REQUEST_TIMEOUT_MS = 60_000;
 const MAX_RETRIES = 1;
 const RETRY_DELAY_MS = 2_000;
 
@@ -31,9 +31,10 @@ function isRetryableError(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error);
 
   return (
-    message.includes('"code":503') ||
     message.includes("503") ||
-    message.includes("UNAVAILABLE")
+    message.includes("UNAVAILABLE") ||
+    message.includes("504") ||
+    message.includes("DEADLINE_EXCEEDED")
   );
 }
 
@@ -90,9 +91,7 @@ export class GeminiProvider implements AIProvider {
             systemInstruction: request.systemInstruction,
             temperature: request.temperature ?? 0.2,
             maxOutputTokens: request.maxOutputTokens ?? 4096,
-            ...(request.signal
-              ? { abortSignal: request.signal }
-              : {}),
+            ...(request.signal ? { abortSignal: request.signal } : {}),
             ...(request.responseSchema
               ? {
                   responseMimeType: "application/json",
