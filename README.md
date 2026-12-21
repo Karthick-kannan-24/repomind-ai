@@ -16,43 +16,6 @@
 
 ---
 
-## 📸 Screenshots
-
-Use the side links to jump to a screenshot, or scroll horizontally through the gallery.
-
-<div style="display: flex; align-items: flex-start; gap: 20px; padding: 12px 0;">
-  <nav aria-label="Screenshot navigation" style="display: flex; flex-direction: column; gap: 8px; min-width: 150px;">
-    <a href="#screenshot-homepage">Landing page</a>
-    <a href="#screenshot-homepage-2">Landing page 2</a>
-    <a href="#screenshot-signin">Sign in</a>
-    <a href="#screenshot-signup">Sign up</a>
-    <a href="#screenshot-dashboard">Dashboard</a>
-    <a href="#screenshot-copied-repo">Copied existing repository</a>
-    <a href="#screenshot-repo">Repository page</a>
-    <a href="#screenshot-analyze">Repository analysis</a>
-    <a href="#screenshot-analysis-overview">Analysis overview</a>
-    <a href="#screenshot-agent-completed">Analysis completed</a>
-    <a href="#screenshot-scan-details">Repository scan details</a>
-    <a href="#screenshot-security">Security overview</a>
-  </nav>
-  <div aria-label="Application screenshots" style="display: flex; flex: 1; gap: 16px; min-width: 0; overflow-x: auto; padding-bottom: 12px; scroll-snap-type: x mandatory;">
-    <a id="screenshot-homepage" href="#screenshot-homepage" style="flex: 0 0 700px; scroll-snap-align: start;"><img src="./public/images/homepage.png" alt="Homepage" width="700" /></a>
-    <a id="screenshot-homepage-2" href="#screenshot-homepage-2" style="flex: 0 0 700px; scroll-snap-align: start;"><img src="./public/images/homepage-2.png" alt="Homepage 2" width="700" /></a>
-    <a id="screenshot-signin" href="#screenshot-signin" style="flex: 0 0 700px; scroll-snap-align: start;"><img src="./public/images/signin%20page.png" alt="Sign in page" width="700" /></a>
-    <a id="screenshot-signup" href="#screenshot-signup" style="flex: 0 0 700px; scroll-snap-align: start;"><img src="./public/images/signup%20page.png" alt="Sign up page" width="700" /></a>
-    <a id="screenshot-dashboard" href="#screenshot-dashboard" style="flex: 0 0 700px; scroll-snap-align: start;"><img src="./public/images/dashboard%20page.png" alt="Dashboard" width="700" /></a>
-    <a id="screenshot-copied-repo" href="#screenshot-copied-repo" style="flex: 0 0 700px; scroll-snap-align: start;"><img src="./public/images/copied%20github%20repo.png" alt="Copied GitHub repository" width="700" /></a>
-    <a id="screenshot-repo" href="#screenshot-repo" style="flex: 0 0 700px; scroll-snap-align: start;"><img src="./public/images/repo%20page.png" alt="Repository page" width="700" /></a>
-    <a id="screenshot-analyze" href="#screenshot-analyze" style="flex: 0 0 700px; scroll-snap-align: start;"><img src="./public/images/analyze%20page.png" alt="Analyze page" width="700" /></a>
-    <a id="screenshot-analysis-overview" href="#screenshot-analysis-overview" style="flex: 0 0 700px; scroll-snap-align: start;"><img src="./public/images/analyze%20overview.png" alt="Analysis overview" width="700" /></a>
-    <a id="screenshot-agent-completed" href="#screenshot-agent-completed" style="flex: 0 0 700px; scroll-snap-align: start;"><img src="./public/images/agent%20completed.png" alt="Completed agent analysis" width="700" /></a>
-    <a id="screenshot-scan-details" href="#screenshot-scan-details" style="flex: 0 0 700px; scroll-snap-align: start;"><img src="./public/images/scan%20repo%20details.png" alt="Repository scan details" width="700" /></a>
-    <a id="screenshot-security" href="#screenshot-security" style="flex: 0 0 700px; scroll-snap-align: start;"><img src="./public/images/security%20page.png" alt="Security page" width="700" /></a>
-  </div>
-</div>
-
----
-
 ## ✨ Features
 
 ### 🔐 Authentication and account security
